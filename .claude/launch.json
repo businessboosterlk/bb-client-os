@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "hub-redesign", "runtimeExecutable": "node", "runtimeArgs": ["C:/Users/blkgu/AppData/Local/Temp/claude/s/554278663689/scratchpad/serve.mjs"], "port": 8761 }
+  ]
+}
