@@ -34,6 +34,7 @@ export interface MenuTab { key: string; path: string; match?: string; label: str
         @for (it of items; track it.path) {
           <button type="button" class="bm-btn" [class.on]="isOn(it)" [class.sel]="open() === it.path" [attr.data-act]="'tab-' + it.key" (click)="tap(it, $event)" [attr.aria-label]="it.label + (it.badge && it.badge() > 0 ? ', ' + it.badge() + ' waiting' : '')" [attr.aria-current]="isOn(it) ? 'page' : null" [attr.aria-expanded]="open() === it.path">
             <bb-icon [name]="it.icon"/>
+            <span class="bm-lbl">{{ it.label }}</span>
             @if (it.badge && it.badge() > 0) { <i class="dot"></i> }
           </button>
         }
@@ -41,25 +42,27 @@ export interface MenuTab { key: string; path: string; match?: string; label: str
     </div>`,
   styles: [`
     :host{display:block}
-    .bm{position:fixed;left:50%;bottom:calc(14px + var(--sab));transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;align-items:center;
+    /* A NORMAL PHONE NAV BAR (Thulaib, 4 Dec 2026): docked to the bottom edge, full width, a word under every
+       icon. It was a floating pill of bare icons, which read as clutter over the page. The panels still rise from it. */
+    .bm{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;flex-direction:column;align-items:center;
       transition:opacity 180ms var(--ease),translate 180ms var(--ease)}
     /* a sheet or the rail owns the screen, or the person is typing in the chat: the bar steps down and out of its way */
     :host-context(body.sheet-open) .bm,:host-context(body.composing) .bm{opacity:0;translate:0 18px;pointer-events:none}
-    .bm-bar{display:flex;align-items:center;gap:4px;padding:4px;border-radius:18px;border:1px solid var(--line);
-      background:var(--pill);border-color:var(--pill-line);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
-      box-shadow:var(--sh-lg)}
-    .bm-btn{position:relative;width:46px;height:46px;border:0;border-radius:16px;background:none;color:var(--muted);display:grid;place-items:center;
+    .bm-bar{display:flex;align-items:stretch;width:100%;padding:4px 4px calc(4px + var(--sab));
+      background:var(--pill);box-shadow:inset 0 1px var(--line);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+    .bm-btn{position:relative;flex:1 1 0;min-width:0;height:50px;border:0;border-radius:10px;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
       transition:background 150ms var(--ease),color 150ms var(--ease),transform 150ms var(--ease)}
     .bm-btn bb-icon{--ico:22px}
-    .bm-btn.on{color:var(--brand-text)}
+    .bm-lbl{font-size:10.5px;font-weight:500;line-height:1;letter-spacing:-.005em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bm-btn.on{color:var(--ink)}.bm-btn.on .bm-lbl{font-weight:600}
     /* the current screen is marked for the eye as well as for a screen reader */
-    .bm-btn.on::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+    .bm-btn.on::after{content:"";position:absolute;left:50%;top:0;width:20px;height:2px;margin-left:-10px;border-radius:0 0 2px 2px;background:currentColor}
     .bm-btn.sel{background:var(--surface-2);color:var(--ink)}
     .bm-btn:active{transform:scale(.92)}
-    .bm-btn .dot{position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--brand);border:2px solid var(--dot-ring)}
+    .bm-btn .dot{position:absolute;top:6px;left:calc(50% + 7px);width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--dot-ring)}
     /* the wrapper knows the final size (measured), carries the shadow, and only ever moves
        by transform and opacity. Nothing here animates layout, nothing clips the shadow. */
-    .bm-sub{position:absolute;bottom:70px;left:50%;translate:-50% 0;width:0;height:0;border-radius:18px;
+    .bm-sub{position:absolute;bottom:calc(66px + var(--sab));left:50%;translate:-50% 0;width:0;height:0;border-radius:18px;
       opacity:0;transform:scale(.95,.9);transform-origin:bottom center;pointer-events:none;will-change:transform,opacity;
       box-shadow:var(--sh-lg);
       transition:opacity .3s cubic-bezier(.45,0,.25,1),transform .3s cubic-bezier(.45,0,.25,1),box-shadow .3s cubic-bezier(.45,0,.25,1)}

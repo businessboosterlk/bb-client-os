@@ -61,7 +61,7 @@ export async function runSelftest(cast: CastService, data: DataService){
     ok('rail carries three groups, the work with Business Booster, Library and Sales, with dividers', document.querySelectorAll('.rail .grp').length === 3 && document.querySelectorAll('.rail hr.div').length === 2);
     ok('the work with Business Booster and the screen on show are open, the rest folded', (() => { const g = [...document.querySelectorAll('.rail .grp')]; const cur = g.find(x => x.querySelector('a[aria-current="page"]'));
       return !!g[0] && !g[0].classList.contains('off') && (!cur || !cur.classList.contains('off')); })());
-    ok('the phone bar carries six places, Today first', desk || [...document.querySelectorAll('.bm-btn')].map(b => (b as HTMLElement).dataset['act']).join(',') === 'tab-today,tab-chat,tab-posts,tab-tasks,tab-sales,tab-library',
+    ok('the phone bar carries six places, Chat first', desk || [...document.querySelectorAll('.bm-btn')].map(b => (b as HTMLElement).dataset['act']).join(',') === 'tab-chat,tab-today,tab-posts,tab-tasks,tab-sales,tab-library',
       [...document.querySelectorAll('.bm-btn')].map(b => (b as HTMLElement).dataset['act']).join(','));
     ok('every icon is a stroke svg, none an image or emoji', [...document.querySelectorAll('bb-icon svg')].length > 0 && [...document.querySelectorAll('.rail nav a')].every(a => a.querySelector('svg')));
     ok('the phone bar is a small floating pill, not a full-width strip', desk || (tabs.getBoundingClientRect().width < innerWidth * 0.75 && parseFloat(getComputedStyle(tabs).borderRadius) >= 16), desk ? 'desk' : Math.round(tabs.getBoundingClientRect().width) + 'px of ' + innerWidth);

@@ -36,16 +36,17 @@ import { VoiceRecorder } from '../../core/media';
       </div>
     }
 
-    @if (previews().length > 0) {
+    @if (picks().length > 0) {
       <div class="pk">
-        @for (preview of previews(); track preview; let i = $index) {
-          <div class="pk-item">
-            <img [src]="preview" alt="" />
+        @for (p of picks(); track p; let i = $index) {
+          <div class="pk-item" [class.file]="!p.url">
+            @if (p.url) { <img [src]="p.url" alt="" /> }
+            @else { <bb-icon name="doc" /><span class="pk-name">{{ p.file.name }}</span> }
             <button
               type="button"
               class="pk-x"
               data-act="composer-photo-remove"
-              [attr.aria-label]="'Remove photo ' + (i + 1)"
+              [attr.aria-label]="'Remove ' + (p.url ? 'photo ' : 'file ') + (i + 1)"
               (click)="removePhoto(i)"
             >
               <span class="pk-x-circle">
@@ -83,31 +84,44 @@ import { VoiceRecorder } from '../../core/media';
       </div>
     } @else {
       <div class="row">
-        <label class="pick" data-act="composer-photo">
-          <bb-icon name="camera" />
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            class="sr-only"
-            aria-label="Add photos"
-            (change)="picked($event)"
-          />
-        </label>
-
-        <textarea
-          #box
-          id="composer-text"
-          rows="1"
-          placeholder="Message"
-          aria-label="Write a message"
-          enterkeyhint="send"
-          [value]="text()"
-          (input)="onInput($event)"
-          (keydown)="onKeydown($event)"
-          (focus)="focused.emit(true)"
-          (blur)="focused.emit(false)"
-        ></textarea>
+        <!-- like WhatsApp: the box carries the words, the paperclip and the camera; the round button sends or records -->
+        <div class="box">
+          <textarea
+            #box
+            id="composer-text"
+            rows="1"
+            placeholder="Message"
+            aria-label="Write a message"
+            enterkeyhint="send"
+            [value]="text()"
+            (input)="onInput($event)"
+            (keydown)="onKeydown($event)"
+            (focus)="focused.emit(true)"
+            (blur)="focused.emit(false)"
+          ></textarea>
+          <label class="pick" data-act="composer-attach" title="Attach a file">
+            <bb-icon name="clip" />
+            <input
+              type="file"
+              [accept]="docs() ? ACCEPT : 'image/*'"
+              multiple
+              class="sr-only"
+              [attr.aria-label]="docs() ? 'Attach photos or files' : 'Attach photos'"
+              (change)="picked($event)"
+            />
+          </label>
+          <label class="pick" data-act="composer-photo" title="Add photos">
+            <bb-icon name="camera" />
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              class="sr-only"
+              aria-label="Add photos"
+              (change)="picked($event)"
+            />
+          </label>
+        </div>
 
         @if (canSend() || !canRecord) {
           <button
@@ -280,9 +294,18 @@ import { VoiceRecorder } from '../../core/media';
       gap: 6px;
     }
 
+    .box {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: flex-end;
+      border-radius: 24px;
+      background: var(--surface-2);
+      padding: 0 4px 0 6px;
+    }
     .pick {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 46px;
       display: grid;
       place-items: center;
       border-radius: 50%;
@@ -290,6 +313,19 @@ import { VoiceRecorder } from '../../core/media';
       cursor: pointer;
       flex: none;
     }
+    @media (hover: hover) { .pick:hover { color: var(--ink); } }
+    .pk-item.file {
+      width: auto;
+      max-width: 200px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 34px 0 12px;
+      background: var(--surface-2);
+      color: var(--ink);
+      --ico: 20px;
+    }
+    .pk-name { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .pick bb-icon {
       --ico: 22px;
@@ -309,14 +345,14 @@ import { VoiceRecorder } from '../../core/media';
 
     textarea {
       flex: 1;
-      min-height: 44px;
+      min-width: 0;
+      min-height: 46px;
       max-height: 132px;
       resize: none;
       border: 0;
       outline: none;
-      border-radius: 22px;
-      padding: 11px 16px;
-      background: var(--surface-2);
+      padding: 12px 6px 12px 10px;
+      background: none;
       color: var(--ink);
       font: inherit;
       font-size: 15px;
@@ -331,8 +367,8 @@ import { VoiceRecorder } from '../../core/media';
     }
 
     .go {
-      width: 44px;
-      height: 44px;
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
       background: var(--brand);
       color: var(--on-accent);
@@ -361,6 +397,9 @@ import { VoiceRecorder } from '../../core/media';
 export class ComposerComponent implements OnDestroy {
   readonly summary = summary; readonly voiceTime = voiceTime;
   replyTo = input<Msg | null>(null);
+  /* files that are not photos can be attached where the workspace can keep them */
+  docs = input<boolean>(false);
+  readonly ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   send = output<{ text: string; files: File[] }>();
   voice = output<{ blob: Blob; secs: number }>();
   cancelReply = output<void>();
@@ -369,16 +408,13 @@ export class ComposerComponent implements OnDestroy {
   @ViewChild('box') box!: ElementRef<HTMLTextAreaElement>;
 
   text = signal('');
-  files = signal<File[]>([]);
-  previews = signal<string[]>([]);
+  /* what is waiting to go: a photo carries a preview address, any other file carries none */
+  picks = signal<{ file: File; url: string }[]>([]);
   rec = signal(false);
   secs = signal(0);
   refused = signal('');
 
-  canSend = computed(() => {
-    const t = this.text().trim();
-    return t.length > 0 || this.files().length > 0;
-  });
+  canSend = computed(() => this.text().trim().length > 0 || this.picks().length > 0);
 
   readonly canRecord = VoiceRecorder.supported();
 
@@ -388,27 +424,16 @@ export class ComposerComponent implements OnDestroy {
 
   picked(event: Event) {
     const input = event.target as HTMLInputElement;
-    const chosen = Array.from(input.files ?? []);
-    const current = this.files();
-    const room = 10 - current.length;
-    if (room <= 0) {
-      input.value = '';
-      return;
-    }
-    const kept = chosen.slice(0, room);
-    const newFiles = [...current, ...kept];
-    this.files.set(newFiles);
-    const newPreviews = kept.map((file) => URL.createObjectURL(file));
-    this.previews.set([...this.previews(), ...newPreviews]);
+    const room = 10 - this.picks().length;
+    const kept = Array.from(input.files ?? []).slice(0, Math.max(0, room));
+    this.picks.set([...this.picks(), ...kept.map(file => ({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' }))]);
     input.value = '';
   }
 
   removePhoto(index: number) {
-    const previews = this.previews();
-    const files = this.files();
-    URL.revokeObjectURL(previews[index]);
-    this.previews.set(previews.filter((_, i) => i !== index));
-    this.files.set(files.filter((_, i) => i !== index));
+    const p = this.picks()[index];
+    if (p?.url) URL.revokeObjectURL(p.url);
+    this.picks.set(this.picks().filter((_, i) => i !== index));
   }
 
   onInput(event: Event) {
@@ -433,15 +458,14 @@ export class ComposerComponent implements OnDestroy {
 
   sendText() {
     if (!this.canSend()) return;
-    this.send.emit({ text: this.text().trim(), files: this.files() });
+    this.send.emit({ text: this.text().trim(), files: this.picks().map(p => p.file) });
     this.clearComposer();
   }
 
   private clearComposer() {
     this.text.set('');
-    this.files.set([]);
-    this.previews().forEach((url) => URL.revokeObjectURL(url));
-    this.previews.set([]);
+    this.picks().forEach(p => { if (p.url) URL.revokeObjectURL(p.url); });
+    this.picks.set([]);
     const textarea = this.box?.nativeElement;
     if (textarea) {
       textarea.style.height = 'auto';
@@ -503,7 +527,7 @@ export class ComposerComponent implements OnDestroy {
 
   ngOnDestroy() {
     this.clearTimer();
-    this.previews().forEach((url) => URL.revokeObjectURL(url));
+    this.picks().forEach(p => { if (p.url) URL.revokeObjectURL(p.url); });
     if (this.recorder && this.recorder.recording) {
       this.recorder.cancel();
     }

@@ -11,6 +11,9 @@ export interface MsgRef { kind: 'task' | 'post'; id: string; }
 /* what a card says happened; a plain message has none */
 export type MsgEvent = 'task-made' | 'task-accepted' | 'task-outside' | 'task-late' | 'task-done' | 'approved' | 'change' | 'comment';
 
+/* a file sent in the chat, kept as it was sent: its own name, its size in bytes and what kind it is */
+export interface MsgDoc { media: string; name: string; size: number; mime: string; }
+
 export interface Msg {
   id: string;
   at: string;                 /* ISO time it was sent */
@@ -20,6 +23,7 @@ export interface Msg {
   text?: string;
   photos?: string[];          /* media ids */
   voice?: { media: string; secs: number };
+  docs?: MsgDoc[];            /* files that are not photos: a PDF, a Word file, a sheet (4 Dec 2026) */
   reply?: string;             /* id of the message this answers */
   ref?: MsgRef;
   event?: MsgEvent;

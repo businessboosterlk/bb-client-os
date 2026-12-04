@@ -266,5 +266,8 @@ export function summary(m: Msg): string {
   if (m.voice) {
     return `Voice note ${voiceTime(m.voice.secs)}`;
   }
+  if (m.docs && m.docs.length > 0) {
+    return m.docs.length === 1 ? m.docs[0].name : `${m.docs.length} files`;
+  }
   return 'Message';
 }

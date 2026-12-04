@@ -75,6 +75,7 @@ import { setTop, pageColour } from '../../shell/shell.component';
       <div #dock class="dock" [class.typing]="typing() && kb() === 0" [class.kb]="kb() > 0" [style.bottom]="kb() > 0 ? kb() + 'px' : null">
         <bb-composer
           [replyTo]="replyTo()"
+          [docs]="work.docsOk()"
           (send)="send($event)"
           (voice)="voice($event)"
           (cancelReply)="replyTo.set(null)"
@@ -140,8 +141,12 @@ import { setTop, pageColour } from '../../shell/shell.component';
       flex-wrap: wrap;
       margin-left: auto;
     }
+    @media (max-width: 1019px) {
+      .need { margin: -12px -16px 10px; border-radius: 0; box-shadow: inset 0 -1px var(--line); top: calc(var(--top-h) + var(--sat)); padding: 6px 12px; }
+      .need-row button { min-height: 36px; font-size: 12.5px; }
+    }
     @media (max-width: 639px) {
-      .need { padding: 6px; }
+      .need { padding: 6px 10px; }
       .need strong { display: none; }
       .need-row { margin-left: 0; flex-wrap: nowrap; width: 100%; }
       .need-row button { flex: 1 1 auto; min-width: 0; padding-left: 10px; padding-right: 10px; }
@@ -197,7 +202,7 @@ import { setTop, pageColour } from '../../shell/shell.component';
       z-index: 20;
       bottom: 0;
       background: var(--surface);
-      padding-bottom: calc(76px + var(--sab));
+      padding-bottom: var(--sab);
     }
 
     .dock.typing {
@@ -344,7 +349,7 @@ export class ChatComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   canTask(m: Msg): boolean {
-    return !m.ref && !m.event && !this.taskSources().has(m.id) && (!!m.text || !!m.photos?.length || !!m.voice);
+    return !m.ref && !m.event && !this.taskSources().has(m.id) && (!!m.text || !!m.photos?.length || !!m.voice || !!m.docs?.length);
   }
 
   toggle(m: Msg): void {

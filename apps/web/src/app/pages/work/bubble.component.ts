@@ -2,7 +2,8 @@ import { Component, input, output, signal, computed } from '@angular/core';
 import { IconComponent } from '../../ui/icon.component';
 import { PhotoGridComponent } from '../../ui/photo-grid.component';
 import { VoiceNoteComponent } from '../../ui/voice-note.component';
-import type { Msg, MsgRef } from '../../core/work-models';
+import type { Msg, MsgRef, MsgDoc } from '../../core/work-models';
+import { mediaUrl } from '../../core/media';
 import { timeOfDay, summary } from '../../core/work';
 
 export interface BubbleCard {
@@ -64,6 +65,15 @@ export interface BubbleCard {
             (open)="openPhoto.emit({ ids: msg().photos!, index: $event })"
             class="photos"
           />
+        }
+        @if (msg().docs; as ds) {
+          @for (d of ds; track d.media) {
+            <button type="button" class="doc" data-act="msg-doc" (click)="openDoc(d)" [attr.aria-label]="'Open ' + d.name">
+              <span class="doc-ic"><bb-icon name="doc"/><em>{{ ext(d) }}</em></span>
+              <span class="doc-tx"><strong>{{ d.name }}</strong><span>{{ ext(d) }} · {{ size(d.size) }}</span></span>
+              <bb-icon name="ext" class="doc-go"/>
+            </button>
+          }
         }
         @if (msg().voice; as v) {
           <bb-voice-note [slug]="slug()" [media]="v.media" [secs]="v.secs" [mine]="mine()" />
@@ -235,6 +245,29 @@ export interface BubbleCard {
     .photos {
       margin-bottom: 4px;
     }
+    /* a file in the chat: its kind, its own name, its size, one tap to open it */
+    .doc {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-width: 220px;
+      min-height: 56px;
+      text-align: left;
+      border: 0;
+      border-radius: 6px;
+      background: var(--wa-quote, var(--surface-2));
+      padding: 8px 10px;
+      margin: 2px 0 4px;
+      color: inherit;
+      cursor: pointer;
+    }
+    .doc-ic { position: relative; width: 36px; height: 40px; display: grid; place-items: center; flex: none; --ico: 30px; color: var(--muted); }
+    .doc-ic em { position: absolute; bottom: 7px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 7.5px; font-weight: 700; letter-spacing: .02em; color: var(--ink); }
+    .doc-tx { flex: 1; min-width: 0; }
+    .doc-tx strong { display: block; font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-tx span { display: block; font-size: 11.5px; color: var(--muted); }
+    .doc-go { --ico: 16px; color: var(--muted); flex: none; }
     .tx {
       margin: 0;
       font-size: 14.5px;
@@ -339,6 +372,15 @@ export class BubbleComponent {
      drift and the bubble followed it. A gesture now decides its direction once, after 10px, and keeps it. */
   private swipeLock: 'x' | 'y' | null = null;
 
+  ext(d: MsgDoc){ const e = /\.([a-z0-9]{1,5})$/i.exec(d.name)?.[1] || (d.mime.split('/')[1] || 'file'); return e.slice(0, 4).toUpperCase(); }
+  size(n: number){ return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  /* a PDF opens in its own tab; anything else is handed to the phone under its own name */
+  async openDoc(d: MsgDoc){
+    const url = await mediaUrl(this.slug(), d.media); if (!url) return;
+    const a = document.createElement('a'); a.href = url; a.rel = 'noreferrer';
+    if (/pdf/i.test(d.mime) || /\.pdf$/i.test(d.name)) a.target = '_blank'; else a.download = d.name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
   readonly timeOfDay = timeOfDay;
   readonly summary = summary;
 

@@ -2,7 +2,7 @@ import { Component, inject, computed, signal, OnInit } from '@angular/core';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CastService } from '../core/cast.service';
-import { DataService, daysSince, niceDate, longDate, today, waLink } from '../core/data.service';
+import { DataService, daysSince, niceDate, today, waLink } from '../core/data.service';
 import { SessionService } from '../core/session.service';
 import { WorkService } from '../core/work.service';
 import { changeAsked } from '../core/work';
@@ -19,14 +19,16 @@ import type { Enquiry, Deal, Task } from '../core/models';
    Only the owner sends a message to a customer: WhatsApp opens on the number and the owner writes there. */
 function localDay(offset = 0){ const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 const PROMISE = 'Get back to ';
+interface Row { key: string; kind: 'due' | 'enquiry' | 'post' | 'task' | 'cold'; title: string; why: string; late: boolean; id?: string; e?: Enquiry; t?: Task; d?: Deal; }
 
 @Component({
   selector: 'bb-today',
   standalone: true,
   imports: [RouterLink, FormsModule, IconComponent, DrawerComponent],
   template: `
+    <!-- TO THE POINT (Thulaib, 4 Dec 2026): one short list. A row is a name, one line of why, and ONE button.
+         Anything else that can be done to it is behind a tap on the row. Five rows show; the rest wait behind a word. -->
     <div class="ph"><div>
-      <p class="t-small">{{ dateLine }}</p>
       <h1 class="t-h1">{{ greet() }}, {{ session.user() }}.</h1>
       <p>{{ count() ? (count() === 1 ? '1 thing needs you.' : count() + ' things need you.') : 'Nothing needs you right now.' }}</p>
     </div><div class="ph-right">
@@ -35,100 +37,50 @@ const PROMISE = 'Get back to ';
 
     @if (data.loading()) { <div class="card skel" aria-busy="true" aria-label="Loading your day"><i></i><i></i><i></i></div> }
 
-    @if (waiting().length) {
-      <section class="grp" aria-label="No reply yet">
-        <h2 class="lab">No reply yet <em>{{ waiting().length }}</em></h2>
-        @for (e of waiting(); track e.id) {
-          <article class="row card">
-            <div class="r-main">
-              <strong>{{ e.name }}</strong>
-              <span>{{ e.wants || 'New ' + word() }}</span>
-              <span class="when" [class.late]="age(e) >= 2">{{ promised(e) ? 'You promised today' : age(e) === 0 ? 'Came in today' : 'Waiting ' + age(e) + (age(e) === 1 ? ' day' : ' days') }}{{ e.source ? ' · ' + e.source : '' }}</span>
-            </div>
-            <div class="r-acts">
-              @if (e.phone) {
-                <a class="btn ghost sm" data-act="today-call" [href]="'tel:' + e.phone"><bb-icon name="phone"/><span>Call</span></a>
-                @if (wa(e.phone, e.name); as w) { <a class="btn ghost sm" data-act="today-whatsapp" [href]="w" target="_blank" rel="noreferrer"><bb-icon name="wa"/><span>WhatsApp</span></a> }
+    @if (count()) {
+      <div class="card rows">
+        @for (r of shown(); track r.key) {
+          <div class="row" [class.open]="openKey() === r.key">
+            <button type="button" class="r-main" data-act="today-row" (click)="toggle(r.key)" [attr.aria-expanded]="openKey() === r.key">
+              <strong>{{ r.title }}</strong>
+              <span [class.late]="r.late">{{ r.why }}</span>
+            </button>
+            @switch (r.kind) {
+              @case ('enquiry') {
+                @if (wa(r.e!.phone, r.e!.name); as w) { <a class="btn ghost sm" data-act="today-whatsapp" [href]="w" target="_blank" rel="noreferrer"><bb-icon name="wa"/><span>Reply</span></a> }
+                @else { <button class="btn ghost sm" type="button" data-act="today-row-more" (click)="toggle(r.key)">Mark</button> }
               }
-            </div>
-            <div class="r-out" role="group" [attr.aria-label]="'What happened with ' + e.name">
-              <button type="button" data-act="today-booked" [disabled]="busy()" (click)="booked(e)">Booked</button>
-              <button type="button" data-act="today-replied" [disabled]="busy()" (click)="replied(e)">Replied</button>
-              <button type="button" data-act="today-lost" [disabled]="busy()" (click)="lost(e)">Lost</button>
-            </div>
-          </article>
+              @case ('due') { <button class="btn ghost sm" type="button" data-act="today-task-done" [disabled]="busy()" (click)="done(r.t!)"><bb-icon name="check"/><span>Done</span></button> }
+              @case ('post') { <button class="btn ghost sm" type="button" data-act="today-approve" [disabled]="busy()" (click)="approve(r.id!)"><bb-icon name="approve"/><span>Approve</span></button> }
+              @case ('task') { <a class="btn ghost sm" data-act="today-task-open" routerLink="/tasks" [queryParams]="{ open: r.id }">Open</a> }
+              @case ('cold') { <a class="btn ghost sm" data-act="today-cold-open" routerLink="/sales/pipeline" [queryParams]="{ open: r.id }">Open</a> }
+            }
+            @if (openKey() === r.key) {
+              <div class="r-more">
+                @switch (r.kind) {
+                  @case ('enquiry') {
+                    @if (r.e!.phone) { <a class="btn quiet sm" data-act="today-call" [href]="'tel:' + r.e!.phone"><bb-icon name="phone"/><span>Call</span></a> }
+                    <button class="btn quiet sm" type="button" data-act="today-booked" [disabled]="busy()" (click)="booked(r.e!)">Booked</button>
+                    <button class="btn quiet sm" type="button" data-act="today-replied" [disabled]="busy()" (click)="replied(r.e!)">Replied</button>
+                    <button class="btn quiet sm" type="button" data-act="today-lost" [disabled]="busy()" (click)="lost(r.e!)">Lost</button>
+                  }
+                  @case ('due') { <button class="btn quiet sm" type="button" data-act="today-task-tomorrow" [disabled]="busy()" (click)="tomorrow(r.t!)">Move to tomorrow</button> }
+                  @case ('post') { <a class="btn quiet sm" data-act="today-post-open" routerLink="/posts" [queryParams]="{ open: r.id }">Look at it first</a> }
+                  @case ('cold') {
+                    @if (r.d!.phone) {
+                      <a class="btn quiet sm" data-act="today-cold-call" [href]="'tel:' + r.d!.phone" (click)="touched(r.d!)"><bb-icon name="phone"/><span>Call</span></a>
+                      @if (wa(r.d!.phone, r.d!.name); as w) { <a class="btn quiet sm" data-act="today-cold-whatsapp" [href]="w" target="_blank" rel="noreferrer" (click)="touched(r.d!)"><bb-icon name="wa"/><span>WhatsApp</span></a> }
+                    }
+                  }
+                }
+              </div>
+            }
+          </div>
         }
-      </section>
-    }
-
-    @if (due().length) {
-      <section class="grp" aria-label="Due today">
-        <h2 class="lab">Due today <em>{{ due().length }}</em></h2>
-        @for (t of due(); track t.id) {
-          <article class="row card">
-            <div class="r-main">
-              <strong>{{ t.text }}</strong>
-              <span class="when" [class.late]="t.due! < day">{{ t.due === day ? 'Due today' : 'Was due ' + niceDate(t.due) }}</span>
-            </div>
-            <div class="r-acts">
-              <button class="btn sm" type="button" data-act="today-task-done" (click)="done(t)"><bb-icon name="check"/><span>Done</span></button>
-              <button class="btn ghost sm" type="button" data-act="today-task-tomorrow" (click)="tomorrow(t)">Tomorrow</button>
-            </div>
-          </article>
+        @if (rows().length > LIMIT) {
+          <button type="button" class="all" data-act="today-show-all" (click)="all.set(!all())">{{ all() ? 'Show less' : 'Show all ' + rows().length }}</button>
         }
-      </section>
-    }
-
-    @if (posts().length || myTasks().length) {
-      <section class="grp" aria-label="From the agency">
-        <h2 class="lab">From Business Booster <em>{{ posts().length + myTasks().length }}</em></h2>
-        @for (p of posts(); track p.id) {
-          <article class="row card">
-            <div class="r-main">
-              <strong>{{ p.versions[p.versions.length - 1].head }}</strong>
-              <span>{{ p.platform }} {{ p.kind.toLowerCase() }}</span>
-              <span class="when">Waiting for your yes</span>
-            </div>
-            <div class="r-acts">
-              <button class="btn sm" type="button" data-act="today-approve" [disabled]="busy()" (click)="approve(p.id)"><bb-icon name="approve"/><span>Approve</span></button>
-              <a class="btn ghost sm" data-act="today-post-open" routerLink="/posts" [queryParams]="{ open: p.id }">Look</a>
-            </div>
-          </article>
-        }
-        @for (t of myTasks(); track t.id) {
-          <article class="row card">
-            <div class="r-main">
-              <strong>{{ t.title }}</strong>
-              <span class="when" [class.late]="!!t.due && t.due < day">{{ t.due ? 'By ' + niceDate(t.due) : 'A task for you' }}</span>
-            </div>
-            <div class="r-acts">
-              <a class="btn ghost sm" data-act="today-task-open" routerLink="/tasks" [queryParams]="{ open: t.id }">Open</a>
-            </div>
-          </article>
-        }
-      </section>
-    }
-
-    @if (cold().length) {
-      <section class="grp" aria-label="Going cold">
-        <h2 class="lab">Going cold <em>{{ cold().length }}</em></h2>
-        @for (d of cold(); track d.id) {
-          <article class="row card">
-            <div class="r-main">
-              <strong>{{ d.name }}</strong>
-              <span>{{ d.nextStep || d.wants || 'No next step written' }}</span>
-              <span class="when late">{{ quiet(d) }} days quiet{{ d.value ? ' · ' + cast.money(d.value) : '' }}</span>
-            </div>
-            <div class="r-acts">
-              @if (d.phone) {
-                <a class="btn ghost sm" data-act="today-cold-call" [href]="'tel:' + d.phone" (click)="touched(d)"><bb-icon name="phone"/><span>Call</span></a>
-                @if (wa(d.phone, d.name); as w) { <a class="btn ghost sm" data-act="today-cold-whatsapp" [href]="w" target="_blank" rel="noreferrer" (click)="touched(d)"><bb-icon name="wa"/><span>WhatsApp</span></a> }
-              }
-              <a class="btn ghost sm" data-act="today-cold-open" routerLink="/sales/pipeline" [queryParams]="{ open: d.id }">Open</a>
-            </div>
-          </article>
-        }
-      </section>
+      </div>
     }
 
     @if (!count() && !data.loading()) {
@@ -138,8 +90,6 @@ const PROMISE = 'Get back to ';
         <p>{{ next() ? 'Next: ' + next()!.text + ', ' + niceDate(next()!.due) + '.' : 'Nothing is due. Save an enquiry when one comes in.' }}</p>
       </div>
     }
-
-    <p class="upd">Updated {{ updated() }}</p>
 
     <bb-drawer [open]="saving()" [title]="'New ' + word()" [message]="msg()" (closed)="saving.set(false)">
       <ng-template #body>
@@ -164,39 +114,36 @@ const PROMISE = 'Get back to ';
       </ng-template>
     </bb-drawer>`,
   styles: [`
-    :host{display:block;max-width:760px}
-    .grp{margin-top:22px}.grp:first-of-type{margin-top:6px}
-    .lab{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px}
-    .lab em{font-style:normal;font-size:11px;font-weight:600;color:var(--ink-2);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums}
-    .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;padding:14px 16px;margin-bottom:8px}
-    .r-main{min-width:0;display:flex;flex-direction:column;gap:2px}
-    .r-main strong{font-size:14.5px;font-weight:600;letter-spacing:-.01em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-    .r-main span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .r-main .when{font-size:12px;font-weight:500;color:var(--ink-2)}.r-main .when.late{color:var(--red)}
-    .r-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-    .r-acts .btn{min-height:40px}
-    /* what happened: three equal answers under the row, one tap each */
-    .r-out{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:10px;border-top:1px solid var(--line)}
-    .r-out button{min-height:40px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink-2);transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
-    @media (hover:hover){.r-out button:hover{background:var(--surface-2);color:var(--ink)}}
-    .r-out button:disabled{opacity:.5}
+    :host{display:block;max-width:640px}
+    .rows{overflow:hidden}
+    .row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:4px 14px 4px 0;border-top:1px solid var(--line)}
+    .row:first-child{border-top:0}
+    .r-main{min-width:0;min-height:60px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 0 8px 16px;border:0;background:none;text-align:left;font:inherit;color:inherit}
+    .r-main strong{font-size:14px;font-weight:600;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .r-main span{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .r-main span.late{color:var(--red)}
+    .row > .btn{min-height:38px}
+    /* the rest of what can be done to a row, shown only when the row is tapped */
+    .r-more{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap;padding:0 0 10px 8px}
+    .r-more .btn{min-height:38px;color:var(--ink-2)}
+    .all{width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;font-size:13px;font-weight:600;color:var(--ink-2)}
+    @media (hover:hover){.all:hover,.r-main:hover strong{color:var(--ink)}.all:hover{background:var(--surface-2)}}
     .clear{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:40px 20px;margin-top:6px}
     .c-ic{width:44px;height:44px;border-radius:50%;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;--ico:20px;margin-bottom:4px}
     .clear strong{font-size:16px}.clear p{font-size:13.5px;color:var(--muted)}
-    .upd{margin-top:18px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+    .upd{margin-top:14px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
     .seg.wide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.seg.wide button{justify-content:center;min-height:40px}
     .pick{margin-top:8px}
-    @media (max-width:640px){
-      .row{grid-template-columns:minmax(0,1fr)}
-      .r-acts{justify-content:flex-start}.r-acts .btn{flex:1 1 0}
-    }`]
+    `]
 })
 export class TodayComponent implements OnInit {
   cast = inject(CastService); data = inject(DataService); session = inject(SessionService); work = inject(WorkService);
   private router = inject(Router); private route = inject(ActivatedRoute);
   niceDate = niceDate; wa = waLink;
-  day = localDay(); dateLine = longDate();
+  day = localDay();
   busy = signal(false); saving = signal(false); msg = signal('');
+  readonly LIMIT = 5; all = signal(false); openKey = signal('');
+  toggle(k: string){ this.openKey.set(this.openKey() === k ? '' : k); }
   f = { wants: '', phone: '', name: '', when: 'today' as 'today' | 'tomorrow' | 'pick', date: localDay(1) };
 
   ngOnInit(){ this.work.init();
@@ -215,7 +162,16 @@ export class TodayComponent implements OnInit {
   posts = computed(() => this.work.available() && !this.work.isTeam() ? this.work.posts().filter(p => p.status === 'waiting' && !changeAsked(p)) : []);
   myTasks = computed(() => this.work.available() && !this.work.isTeam() ? this.work.tasks().filter(t => t.for === 'client' && t.stage !== 'done') : []);
   cold = computed(() => [...this.data.stale()].sort((a, b) => this.quiet(b) - this.quiet(a)).slice(0, 5));
-  count = computed(() => this.waiting().length + this.due().length + this.posts().length + this.myTasks().length + this.cold().length);
+  /* ONE LIST, the most pressing first: what was promised and is due, people with no reply, the agency's asks, quiet deals */
+  rows = computed<Row[]>(() => [
+    ...this.due().map(t => ({ key: 't' + t.id, kind: 'due' as const, title: t.text, why: t.due === this.day ? 'Due today' : 'Was due ' + niceDate(t.due), late: t.due! < this.day, t })),
+    ...this.waiting().map(e => ({ key: 'e' + e.id, kind: 'enquiry' as const, title: e.name, why: (e.wants ? e.wants + ' · ' : '') + (this.promised(e) ? 'you promised today' : this.age(e) === 0 ? 'came in today' : 'waiting ' + this.age(e) + (this.age(e) === 1 ? ' day' : ' days')), late: this.age(e) >= 2, e })),
+    ...this.posts().map(p => ({ key: 'p' + p.id, kind: 'post' as const, id: p.id, title: p.versions[p.versions.length - 1].head, why: p.platform + ' ' + p.kind.toLowerCase() + ' · waiting for your yes', late: false })),
+    ...this.myTasks().map(t => ({ key: 'w' + t.id, kind: 'task' as const, id: t.id, title: t.title, why: t.due ? 'A task for you · by ' + niceDate(t.due) : 'A task for you', late: !!t.due && t.due < this.day })),
+    ...this.cold().map(d => ({ key: 'd' + d.id, kind: 'cold' as const, id: d.id, title: d.name, why: this.quiet(d) + ' days quiet' + (d.value ? ' · ' + this.cast.money(d.value) : ''), late: true, d })),
+  ]);
+  shown = computed(() => this.all() ? this.rows() : this.rows().slice(0, this.LIMIT));
+  count = computed(() => this.rows().length);
   next = computed(() => this.data.openTasks().filter(t => t.due && t.due > today()).sort((a, b) => a.due!.localeCompare(b.due!))[0] || null);
   updated = computed(() => { this.data.enquiries(); this.data.tasks(); this.data.deals(); this.work.book(); const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; });
 

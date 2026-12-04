@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { CastService } from './cast.service';
 import { SessionService } from './session.service';
-import { WorkBook, Msg, MsgRef, MsgEvent, WorkTask, WorkPost, TaskStage, Side } from './work-models';
+import { WorkBook, Msg, MsgDoc, MsgRef, MsgEvent, WorkTask, WorkPost, TaskStage, Side } from './work-models';
 import { needs, needCount, taskFromMsg, canMove, latest, dueOf, requestState, POST_STAGES, changeAsked } from './work';
 import { workSeed, WORK_SEEDED_FLAG } from './work-seed';
 import { putMedia, shrinkImage, clearMedia, setRemoteMedia } from './media';
@@ -12,6 +12,7 @@ import type { BubbleCard } from '../pages/work/bubble.component';
 
 const uid = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const iso = () => new Date().toISOString();
+const DOC_MAX = 15 * 1024 * 1024;
 export function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
 /* THE WORKSPACE STORE. Two homes, one set of screens.
@@ -28,6 +29,8 @@ export class WorkService {
   readonly remoteOn = computed(() => this.castSvc.apiMode() && !!this.session.token());
   readonly available = computed(() => this.remoteOn() || (!this.castSvc.apiMode() && this.castSvc.cast()?.data?.mode !== 'api'));
   readonly error = signal('');
+  /* files (not photos) can be sent where the store is this browser; the live server learns them next */
+  readonly docsOk = computed(() => this.available() && !this.remoteOn());
   private remote: WorkRemote | null = null;
   private live: LiveSocket | null = null;
   readonly slug = computed(() => this.castSvc.slug());
@@ -159,15 +162,22 @@ export class WorkService {
   async send(text: string, files: File[] = [], reply?: string): Promise<Msg | null> {
     if (!this.available()) return null;
     const t = text.trim(); if (!t && !files.length) return null;
+    /* photos are made small and shown as pictures; every other file is kept as it is and shown as a file */
+    const pics = files.filter(f => f.type.startsWith('image/')), others = files.filter(f => !f.type.startsWith('image/'));
+    if (others.some(f => f.size > DOC_MAX)) { this.error.set('That file is over 15 MB. Send a smaller one.'); return null; }
     if (this.remote) {
+      /* the live server takes photos and voice notes today; files wait for its next update, and say so */
+      if (others.length) { this.error.set('Files are not switched on for this workspace yet. Photos and voice notes work.'); return null; }
       const photos: string[] = [];
-      for (const f of files.slice(0, 10)) { const id = await this.upload(await shrinkImage(f), 'photo'); if (!id) return null; photos.push(id); }
+      for (const f of pics.slice(0, 10)) { const id = await this.upload(await shrinkImage(f), 'photo'); if (!id) return null; photos.push(id); }
       const m = await this.ask(r => r.send({ ...(t ? { text: t } : {}), ...(photos.length ? { photos } : {}), ...(reply ? { reply } : {}) }));
       if (m) this.upMsg(m); return m;
     }
     const slug = this.slug(); const photos: string[] = [];
-    for (const f of files.slice(0, 10)) photos.push(await putMedia(slug, await shrinkImage(f)));
-    return this.say({ ...(t ? { text: t } : {}), ...(photos.length ? { photos } : {}), ...(reply ? { reply } : {}) });
+    for (const f of pics.slice(0, 10)) photos.push(await putMedia(slug, await shrinkImage(f)));
+    const docs: MsgDoc[] = [];
+    for (const f of others.slice(0, 10)) docs.push({ media: await putMedia(slug, f), name: f.name.slice(0, 120), size: f.size, mime: f.type || '' });
+    return this.say({ ...(t ? { text: t } : {}), ...(photos.length ? { photos } : {}), ...(docs.length ? { docs } : {}), ...(reply ? { reply } : {}) });
   }
   async sendVoice(blob: Blob, secs: number, reply?: string, extra: Partial<Msg> = {}): Promise<Msg | null> {
     if (!this.available() || secs < 0.5) return null;

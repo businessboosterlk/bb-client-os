@@ -24,13 +24,13 @@ import { ChatComponent } from './pages/work/chat.component';
 import { WorkTasksComponent } from './pages/work/tasks.component';
 import { WorkPostsComponent } from './pages/work/posts.component';
 
-/* ONE SHELL, ONE BAR (24 Oct 2026; Today added and opens first, 4 Dec 2026): Today, then Chat, Posts, Tasks, Sales and Library. The launcher
+/* ONE SHELL, ONE BAR (24 Oct 2026; Today added 4 Dec 2026): Chat opens first because the chat is what replaces WhatsApp, then Today, Posts, Tasks, Sales and Library. The launcher
    with two doors is gone: the bar is the door now. Old addresses (/start, /sales/tasks) still land somewhere true. */
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
-  { path: 'start', pathMatch: 'full', redirectTo: 'today' },
+  { path: 'start', pathMatch: 'full', redirectTo: 'chat' },
   { path: '', component: ShellComponent, canActivate: [signedIn], children: [
-    { path: '', pathMatch: 'full', redirectTo: 'today' },
+    { path: '', pathMatch: 'full', redirectTo: 'chat' },
     { path: 'today', component: TodayComponent, data: { title: 'Today', group: 'work' } },
     { path: 'chat', component: ChatComponent, data: { title: 'Chat', group: 'work' } },
     { path: 'posts', component: WorkPostsComponent, data: { title: 'Posts', group: 'work' } },
@@ -49,5 +49,5 @@ export const routes: Routes = [
     { path: 'sales/follow-ups', component: FollowUpsComponent, data: { title: 'Follow ups', group: 'sales' } },
     { path: 'sales/tasks', pathMatch: 'full', redirectTo: 'sales/follow-ups' }
   ] },
-  { path: '**', redirectTo: 'today' }
+  { path: '**', redirectTo: 'chat' }
 ];

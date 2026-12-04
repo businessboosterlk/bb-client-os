@@ -40,7 +40,7 @@ interface NavGroup { key: Group; label: string; items: NavItem[]; }
             <bb-icon name="board"/>
           </button>
         </div>
-        <a class="r-client" routerLink="/today" data-act="rail-home" (click)="setRail(false)" [attr.aria-label]="(cast.cast()?.name || '') + ', home'">
+        <a class="r-client" routerLink="/chat" data-act="rail-home" (click)="setRail(false)" [attr.aria-label]="(cast.cast()?.name || '') + ', home'">
           @if (cast.cast()?.brand?.logo && !wide()) { <img [src]="cast.cast()!.brand.logo" alt="" (load)="fit($event)" (error)="wide.set(true)"> }
           @else { <span class="r-mono">{{ (cast.cast()?.name || '?').slice(0, 1) }}</span> }
           <span class="r-name"><strong>{{ cast.cast()?.name }}</strong><em>The Hub</em></span>
@@ -165,7 +165,9 @@ interface NavGroup { key: Group; label: string; items: NavItem[]; }
       .main{margin-left:0}
       .hamb{display:grid}
       .topbar{padding:var(--sat) 16px 0 8px}
-      .page{padding:12px 16px calc(96px + var(--sab))}
+      .page{padding:12px 16px calc(84px + var(--sab))}
+      /* the chat is the conversation and its composer, nothing else: the bar steps away, the menu button stays */
+      :host-context(body.on-chat) .tabs{display:none}
       .btn.wa .lbl{display:none}.btn.wa.sm{width:40px;min-height:40px;padding:0;border-radius:10px}.btn.wa.sm bb-icon{--ico:18px}
       .tabs{display:block}
     }`]
@@ -202,8 +204,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   private I = (g: string, path: string, label: string, icon: string, badge?: () => number): NavItem => ({ path, link: g ? '/' + g + '/' + path : '/' + path, label, icon, badge });
   groups: NavGroup[] = [
     { key: 'work', label: 'With Business Booster', items: [
-      this.I('', 'today', 'Today', 'grid'),
       this.I('', 'chat', 'Chat', 'chat', () => this.work.needCount()),
+      this.I('', 'today', 'Today', 'grid'),
       this.I('', 'posts', 'Posts', 'post', () => this.work.needs().find(n => n.key === 'posts')?.count || 0),
       this.I('', 'tasks', 'Tasks', 'tasks', () => this.work.forYouOpen()) ] },
     { key: 'library', label: 'Library', items: [
@@ -226,9 +228,9 @@ export class ShellComponent implements OnInit, OnDestroy {
     const enq = this.cast.word('enquiry', 'enquiry').toLowerCase();
     const links = (g: Group, pre: string) => this.groups.find(x => x.key === g)!.items.map(it => ({ id: pre + '-' + it.path, label: it.label, icon: it.icon, link: it.link }));
     return [
-      { key: 'today', path: '/today', label: 'Today', icon: 'grid', menu: [{ id: 'today-new-enquiry', label: 'Save ' + enq, icon: 'plus', link: '/today', params: { add: 1 } }] },
       { key: 'chat', path: '/chat', label: 'Chat', icon: 'chat', badge: () => this.work.needCount(),
         menu: this.wa() ? [{ id: 'chat-whatsapp', label: this.cast.isGroup() ? 'Our WhatsApp group, the backup' : 'WhatsApp, the backup', icon: 'wa', href: this.wa() }] : [] },
+      { key: 'today', path: '/today', label: 'Today', icon: 'grid', menu: [{ id: 'today-new-enquiry', label: 'Save ' + enq, icon: 'plus', link: '/today', params: { add: 1 } }] },
       { key: 'posts', path: '/posts', label: 'Posts', icon: 'post', badge: () => this.work.needs().find(n => n.key === 'posts')?.count || 0,
         menu: [{ id: 'posts-waiting', label: 'Waiting for your yes', icon: 'approve', link: '/posts', params: { show: 'waiting' } }, { id: 'posts-board', label: 'Board', icon: 'board', link: '/posts', params: { view: 'board' } }, { id: 'posts-list', label: 'List', icon: 'list', link: '/posts', params: { view: 'list' } }] },
       { key: 'tasks', path: '/tasks', label: 'Tasks', icon: 'tasks', badge: () => this.work.forYouOpen(),
