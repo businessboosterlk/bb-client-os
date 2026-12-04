@@ -11,6 +11,7 @@ import { ComposerComponent } from './composer.component';
 import { DrawerComponent } from '../../ui/drawer.component';
 import { IconComponent } from '../../ui/icon.component';
 import { WorkSoonComponent } from '../../ui/work-soon.component';
+import { setTop, pageColour } from '../../shell/shell.component';
 
 @Component({
   selector: 'bb-chat',
@@ -20,18 +21,7 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
     @if (!work.available()) {
       <bb-work-soon what="chat"/>
     } @else {
-      <div class="head">
-        <div>
-          <h1 class="t-h1">You and Business Booster</h1>
-          <p class="t-small">Your team and ours, in one place.</p>
-        </div>
-        @if (wa()) {
-          <a class="btn ghost sm" data-act="chat-whatsapp" [href]="wa()" target="_blank" rel="noreferrer" aria-label="WhatsApp, the backup if the app is down">
-            <bb-icon name="wa"/>
-            <span>{{ cast.isGroup() ? 'Our WhatsApp group' : 'WhatsApp' }}</span>
-          </a>
-        }
-      </div>
+      <h1 class="sr-only">You and Business Booster</h1>
 
       <section class="need" aria-label="Needs your hand">
         <strong><bb-icon name="hand"/><span class="nl">Needs your hand</span></strong>
@@ -110,29 +100,20 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
       display: block;
     }
 
-    .head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-
-    /* hand fix, Claude, after looking at it on a 375px phone: one row, so the strip never eats a third of the chat */
-    .head .btn { min-height: 44px; }
+    /* WHATSAPP, DAY AND NIGHT (Thulaib, 4 Dec 2026). The colours come from body.on-chat in styles.css; this file is shape.
+       The head is the contact bar, the strip under it is pinned like a pinned message. */
     .need {
       display: flex;
       align-items: center;
       gap: 10px;
-      border-radius: var(--r-l);
-      background: var(--brand-soft-2);
-      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
       padding: 6px 6px 6px 12px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       position: sticky;
-      top: calc(var(--top-h) + var(--sat));
+      top: calc(var(--top-h) + var(--sat) + 8px);
       z-index: 5;
+      box-shadow: 0 4px 14px var(--wa-shadow, rgba(0, 0, 0, .13));
     }
 
     .need strong {
@@ -145,6 +126,7 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
       font-weight: 600;
       color: var(--brand-text);
     }
+    .need-row button { background: var(--surface-2); color: var(--ink); }
 
     .need-none {
       font-size: 13px;
@@ -181,12 +163,12 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
     .day span {
       display: inline-block;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 3px 10px;
+      background: var(--wa-day, var(--surface));
+      border-radius: 8px;
+      padding: 5px 12px;
+      box-shadow: 0 1px .5px var(--wa-shadow, rgba(0, 0, 0, .13));
     }
 
     .empty {
@@ -214,7 +196,7 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
       right: 0;
       z-index: 20;
       bottom: 0;
-      background: var(--bg);
+      background: var(--surface);
       padding-bottom: calc(76px + var(--sab));
     }
 
@@ -249,7 +231,7 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
 
     @media (hover: hover) {
       .need-row button:hover {
-        background: var(--brand-soft);
+        background: var(--line-2);
       }
     }
 
@@ -279,7 +261,6 @@ export class ChatComponent implements OnInit, AfterViewInit, OnDestroy {
   groups = computed(() => byDay(this.work.msgs(), this.work.now()));
   taskSources = computed(() => new Set(this.work.tasks().map(t => t.source).filter(Boolean)));
 
-  wa = computed(() => this.cast.whatsapp('Hello Business Booster, this is ' + this.work.me().name + ' [Hub].'));
 
   private vvResize = () => this.updateKb();
   private vvScroll = () => this.updateKb();
@@ -290,6 +271,8 @@ export class ChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.work.init();
+    /* the chat wears WhatsApp's own colours, day or night; the strip under the clock follows it */
+    document.body.classList.add('on-chat'); setTop(document.documentElement.getAttribute('data-theme') === 'dark' ? '#202c33' : '#f0f2f5');
 
     const msgId = this.route.snapshot.queryParamMap.get('msg');
     setTimeout(() => {
@@ -327,7 +310,7 @@ export class ChatComponent implements OnInit, AfterViewInit, OnDestroy {
       window.visualViewport.removeEventListener('scroll', this.vvScroll);
     }
     this.ro?.disconnect();
-    document.body.classList.remove('composing');
+    document.body.classList.remove('composing', 'on-chat'); setTop(pageColour());
   }
 
   /* only a keyboard lifts the composer: measured while the person is typing, and anything under 120px (the browser's own

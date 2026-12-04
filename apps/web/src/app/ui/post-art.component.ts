@@ -54,8 +54,8 @@ import type { PostVersion } from '../core/work-models';
     }
 
     .art.brand {
-      background: var(--brand);
-      color: var(--on-accent);
+      background: var(--ink-2);
+      color: var(--bg);
     }
 
     .art.ink {

@@ -18,6 +18,7 @@ export interface BubbleCard {
   imports: [IconComponent, PhotoGridComponent, VoiceNoteComponent],
   host: {
     '[class.mine]': 'mine()',
+    '[class.first]': 'showName()',
     '[attr.data-msg]': 'msg().id',
   },
   template: `
@@ -34,7 +35,7 @@ export interface BubbleCard {
         @if (showName() && !mine()) {
           <div class="who" [class.bb]="msg().side === 'bb'">
             <span class="by">{{ msg().by }}</span>
-            <span class="role"> · {{ msg().role }}</span>
+            <span class="role">· {{ msg().role }}</span>
           </div>
         }
         @if (quote(); as q) {
@@ -130,11 +131,13 @@ export interface BubbleCard {
     :host.mine .row {
       flex-direction: row-reverse;
     }
+    /* a WhatsApp bubble: no border, 8px corners, a small tail on the first of a run */
     .bub {
-      padding: 8px 10px 6px;
-      border-radius: 14px;
+      position: relative;
+      padding: 6px 9px 5px;
+      border-radius: 8px;
       background: var(--surface);
-      border: 1px solid var(--line);
+      box-shadow: 0 1px .5px var(--wa-shadow, rgba(0, 0, 0, .13));
       color: var(--ink);
       min-width: 92px;
       overflow-wrap: anywhere;
@@ -143,8 +146,25 @@ export interface BubbleCard {
       cursor: pointer;
     }
     :host.mine .bub {
-      background: var(--brand-soft);
-      border-color: transparent;
+      background: var(--wa-out, var(--brand-soft));
+    }
+    :host.first { margin-top: 10px; }
+    :host.first .bub { border-top-left-radius: 0; }
+    :host.first.mine .bub { border-top-left-radius: 8px; border-top-right-radius: 0; }
+    :host.first .bub::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -8px;
+      width: 8px;
+      height: 13px;
+      background: inherit;
+      clip-path: polygon(100% 0, 0 0, 100% 100%);
+    }
+    :host.first.mine .bub::before {
+      left: auto;
+      right: -8px;
+      clip-path: polygon(0 0, 100% 0, 0 100%);
     }
     .who {
       font-size: 12.5px;
@@ -152,7 +172,7 @@ export interface BubbleCard {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: var(--ink-2);
+      color: var(--wa-name, var(--ink-2));
     }
     .who.bb {
       color: var(--brand-text);
@@ -166,9 +186,10 @@ export interface BubbleCard {
       width: 100%;
       text-align: left;
       border: 0;
-      border-radius: 8px;
-      background: var(--surface-2);
-      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--wa-quote, var(--surface-2));
+      box-shadow: inset 4px 0 0 var(--brand);
+      padding: 6px 8px 6px 12px;
       margin: 2px 0 6px;
       min-height: 44px;
       cursor: pointer;
@@ -188,10 +209,10 @@ export interface BubbleCard {
       white-space: nowrap;
     }
     .card-in {
-      border-radius: 10px;
-      background: var(--bg);
-      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--wa-quote, var(--surface-2));
       padding: 10px;
+      min-width: 220px;
       margin: 2px 0 6px;
       display: grid;
       gap: 4px;
@@ -216,8 +237,8 @@ export interface BubbleCard {
     }
     .tx {
       margin: 0;
-      font-size: 15px;
-      line-height: 1.4;
+      font-size: 14.5px;
+      line-height: 1.42;
       white-space: pre-wrap;
     }
     .meta {
@@ -227,18 +248,18 @@ export interface BubbleCard {
       gap: 3px;
       margin-top: 2px;
       font-size: 11px;
-      color: var(--muted);
+      color: var(--wa-meta, var(--muted));
     }
     .meta .seen {
       display: inline-flex;
       align-items: center;
     }
     .meta .seen bb-icon {
-      --ico: 14px;
-      color: var(--faint);
+      --ico: 15px;
+      color: var(--wa-meta, var(--muted));
     }
-    :host.mine .meta .seen bb-icon {
-      color: var(--brand-text);
+    :host.mine .meta .seen[aria-label^="Seen"] bb-icon {
+      color: var(--wa-seen, var(--ink));
     }
     .more {
       width: 44px;
@@ -272,7 +293,7 @@ export interface BubbleCard {
     }
     @media (hover: hover) {
       .bub:hover {
-        transform: translateY(-1px);
+        filter: brightness(1.08);
       }
       .more:hover {
         background: var(--surface-2);
@@ -286,7 +307,7 @@ export interface BubbleCard {
     }
   
     /* hand fix, Claude: the role carries its own ellipsis so a long one ends in a mark on a 320px phone */
-    .who { display: flex; min-width: 0; }
+    .who { display: flex; gap: 5px; min-width: 0; }
     .who .by { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .who .role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   `,

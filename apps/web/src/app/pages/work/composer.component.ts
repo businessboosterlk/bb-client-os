@@ -141,9 +141,8 @@ import { VoiceRecorder } from '../../core/media';
   styles: `
     :host {
       display: block;
-      background: var(--bg);
+      background: var(--surface);
       padding: 8px 10px;
-      border-top: 1px solid var(--line);
     }
 
     .rp {
@@ -152,8 +151,9 @@ import { VoiceRecorder } from '../../core/media';
       gap: 8px;
       padding: 6px 6px 6px 10px;
       margin-bottom: 6px;
-      border-radius: 10px;
-      background: var(--surface-2);
+      border-radius: 8px;
+      background: var(--bg);
+      box-shadow: inset 4px 0 0 var(--brand);
     }
 
     .rp-text {
@@ -312,10 +312,11 @@ import { VoiceRecorder } from '../../core/media';
       min-height: 44px;
       max-height: 132px;
       resize: none;
-      border: 1px solid var(--line-2);
+      border: 0;
+      outline: none;
       border-radius: 22px;
-      padding: 11px 14px;
-      background: var(--surface);
+      padding: 11px 16px;
+      background: var(--surface-2);
       color: var(--ink);
       font: inherit;
       font-size: 15px;

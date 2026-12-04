@@ -169,7 +169,7 @@ const COLS: { key: EnquiryStatus; label: string; empty: string }[] = [
     
     .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
     tr:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
-    .dot.new{background:var(--blue)}.dot.contacted{background:var(--amber)}.dot.converted{background:var(--green)}.dot.closed{background:var(--faint)}
+    .dot.new{background:var(--ink)}.dot.contacted{background:var(--faint)}.dot.converted{background:none;box-shadow:inset 0 0 0 1.5px var(--muted)}.dot.closed{background:var(--faint)}
     `]
 })
 export class EnquiriesComponent implements OnInit, OnDestroy {

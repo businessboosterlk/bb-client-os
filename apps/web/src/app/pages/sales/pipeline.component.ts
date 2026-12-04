@@ -116,8 +116,8 @@ import { MoreComponent, WINDOW } from '../../ui/more.component';
     @media (hover:hover){.th:hover{color:var(--ink)}}
     th.num .th{justify-content:flex-end}
     .st{min-height:32px;padding:2px 30px 2px 11px;border-radius:999px;border:1px solid transparent;font-size:11.5px;font-weight:600;background-color:var(--surface-2);color:var(--ink-2);background-position:right 12px center;background-size:11px 11px}
-    .st.talking{background-color:var(--blue-soft);color:var(--blue)}.st.quoted{background-color:var(--amber-soft);color:var(--amber)}.st.closing{background-color:var(--purple-soft);color:var(--purple)}.st.won{background-color:var(--green-soft);color:var(--green)}.st.lost{color:var(--muted)}
-    .warn{color:var(--amber);font-weight:600}.due{font-style:normal;color:var(--muted)}
+    .st.won{background-color:var(--surface-2);font-weight:700}.st.lost{color:var(--muted)}
+    .warn{color:var(--ink);font-weight:600}.due{font-style:normal;color:var(--muted)}
     
     tr:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
     `]

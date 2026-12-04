@@ -8,6 +8,7 @@ import { IconComponent } from '../../ui/icon.component';
 /* The dashboard, built like the Home Depot and Leon mold: greeting, the money
    hero (won this month against target, open pipeline weighted), four figures,
    the at-risk radar, six months of won revenue, then what needs attention today. */
+function ymOf(d: Date){ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
 @Component({
   selector: 'bb-dashboard',
   standalone: true,
@@ -19,7 +20,7 @@ import { IconComponent } from '../../ui/icon.component';
       <p>{{ brief() }}</p>
     </div><div class="ph-right"><a class="btn" data-act="dashboard-new-enquiry-top" routerLink="/sales/enquiries" [queryParams]="{ add: 1 }"><bb-icon name="plus"/><span>New {{ cast.word('enquiry','enquiry').toLowerCase() }}</span></a></div></div>
 
-    <div class="hero card">
+    <div class="hero card grad-slab">
       <div class="h-cell">
         <span class="k-label">Won in {{ monthName() }}</span>
         <strong class="h-val">{{ cast.money(data.wonValueThisMonth()) || cast.zero() }}</strong>
@@ -75,20 +76,21 @@ import { IconComponent } from '../../ui/icon.component';
         </div></div>
     </div>`,
   styles: [`
-    .hero{display:grid;grid-template-columns:1fr 1fr;background:var(--hero);color:#fff;border:0;margin-bottom:12px}
+    .hero{display:grid;grid-template-columns:1fr 1fr;border:0;margin-bottom:12px}
     .h-cell{padding:22px 24px;display:flex;flex-direction:column;gap:6px}.h-cell+.h-cell{border-left:1px solid var(--hero-line)}
     .hero .k-label{font-size:11px;font-weight:600;color:rgba(255,255,255,.7)}
     .h-val{font-size:30px;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums;line-height:1.1}
     .h-sub{font-size:12px;color:rgba(255,255,255,.7)}
-    .track{height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:8px;overflow:hidden}.track i{display:block;height:100%;background:var(--brand);border-radius:3px;transition:width .7s var(--ease)}
+    .track{height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:8px;overflow:hidden}.track i{display:block;height:100%;background:#fff;border-radius:3px;transition:width .7s var(--ease)}
     .kpi a{display:block;color:inherit}@media (hover:hover){.kpi a:hover{border-color:var(--line-2)}}
     .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
     /* the chart is drawn in the page's own boxes, so its words are real text at a real size */
     .chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;height:196px;padding:16px 14px 12px}
     .bar{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;height:100%}
     .bar .v{height:16px;font-size:11px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-    .bar .track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;min-height:0}
-    .bar i{display:block;width:100%;max-width:56px;min-height:4px;border-radius:6px;background:var(--line-2);transition:height .6s var(--ease)}
+    /* the chart's column is not the hero's meter: it carries no ground of its own (4 Dec 2026: an empty month drew a full grey bar at night) */
+    .bar .track{flex:1;width:100%;height:auto;margin-top:0;border-radius:0;background:none;overflow:visible;display:flex;align-items:flex-end;justify-content:center;min-height:0}
+    .bar i{display:block;width:100%;max-width:56px;min-height:2px;border-radius:4px;background:var(--line-2);transition:height .6s var(--ease)}
     .bar i.now{background:var(--brand)}
     .bar .m{font-size:12px;color:var(--muted)}
     .go{color:var(--faint)}
@@ -116,8 +118,9 @@ export class DashboardComponent {
   chartLabel = computed(() => 'Won revenue by month. ' + this.bars().map(b => `${b.m}: ${b.v ? this.cast.money(b.v) : 'nothing'}`).join('. ') + '.');
   bars = computed(() => {
     const out: { m: string; v: number; h: number; pct: number }[] = []; const now = new Date();
-    for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); const ym = d.toISOString().slice(0, 7);
-      out.push({ m: d.toLocaleDateString('en-GB', { month: 'short' }), v: this.data.deals().filter(x => x.stage === 'won' && (x.updatedAt || '').slice(0, 7) === ym).reduce((a, x) => a + (Number(x.value) || 0), 0), h: 0, pct: 0 }); }
+    for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); /* the month is read in the person's own time: in UTC a deal won on the 1st in Colombo fell into the month before */
+      const ym = ymOf(d);
+      out.push({ m: d.toLocaleDateString('en-GB', { month: 'short' }), v: this.data.deals().filter(x => x.stage === 'won' && !!x.updatedAt && ymOf(new Date(x.updatedAt)) === ym).reduce((a, x) => a + (Number(x.value) || 0), 0), h: 0, pct: 0 }); }
     const max = Math.max(1, ...out.map(b => b.v)); out.forEach(b => b.pct = b.v ? Math.max(5, Math.round(b.v / max * 100)) : 0); return out;
   });
   /* what to do first: overdue follow ups, then quiet deals, then hot deals, then waiting enquiries */

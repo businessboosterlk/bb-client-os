@@ -104,7 +104,7 @@ import { voiceTime } from '../core/work';
     .vn-pill {
       height: 28px;
       border-radius: 999px;
-      background: var(--surface-2);
+      background: color-mix(in srgb, var(--ink) 12%, transparent);
       font-size: 12px;
       font-weight: 700;
       color: var(--ink-2);

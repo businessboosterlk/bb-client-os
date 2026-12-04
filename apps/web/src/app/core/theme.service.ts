@@ -22,7 +22,8 @@ export class ThemeService {
     this.onChange?.(dark);
     /* the browser chrome and the status strip follow the page, unless the door owns them */
     if (!document.body.classList.contains('on-door')) {
-      const bg = dark ? '#0c0d10' : '#f5f5f7';
+      /* the chat wears WhatsApp's colours, so it keeps its own colour under the clock */
+      const bg = document.body.classList.contains('on-chat') ? (dark ? '#202c33' : '#f0f2f5') : dark ? '#262624' : '#faf9f5';
       document.documentElement.style.setProperty('--top', bg);
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg);
     }

@@ -70,10 +70,9 @@ import { lead, updatedLine, emptyLine, hasAnything, readSeen, writeSeen, newSinc
     .upd{margin-top:8px}
     .lib-q{margin:0 0 18px}
     /* THE ONE ACCENT MOMENT on this screen: the thing worth opening first, on the client's colour */
-    .lead{display:flex;align-items:center;gap:16px;padding:18px 18px;border-radius:16px;background:var(--brand);color:var(--on-accent);margin-bottom:14px;transition:transform var(--dur) var(--ease)}
-    .lead:active{transform:scale(.99)}@media (hover:hover){.lead:hover{background:var(--brand-dark)}}
-    .lead-ic{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;--ico:26px;flex-shrink:0}
-    html[data-theme="dark"] .lead-ic{background:rgba(0,0,0,.18)}
+    .lead{display:flex;align-items:center;gap:16px;padding:18px 18px;border-radius:12px;position:relative;overflow:hidden;background:#0d0d0c radial-gradient(120% 170% at 100% 0%,rgba(255,255,255,.62) 0%,rgba(255,255,255,.2) 28%,rgba(255,255,255,.04) 52%,transparent 70%);color:#fff;margin-bottom:14px;transition:transform var(--dur) var(--ease)}
+    .lead:active{transform:scale(.99)}@media (hover:hover){.lead:hover{filter:brightness(1.12)}}
+    .lead-ic{width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;--ico:26px;flex-shrink:0}
     .lead-tx{flex:1;min-width:0}.lead-tx em{display:block;font-style:normal;font-size:12px;font-weight:600;opacity:.82}
     /* a title gets two lines before it is cut: a report's name is the point of the card */
     .lead-tx strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.25;margin-top:3px;overflow:hidden}

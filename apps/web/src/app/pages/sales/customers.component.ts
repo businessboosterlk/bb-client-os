@@ -116,7 +116,7 @@ const BLANK = { name: '', phone: '', value: '', bought: '', notes: '' };
         }
       }</ng-template>
     </bb-drawer>`,
-  styles: [`.k-val.warn{color:var(--amber)}.warn{color:var(--amber);font-weight:600}.fbar{margin-top:16px}
+  styles: [`.k-val.warn{color:var(--ink)}.warn{color:var(--ink);font-weight:600}.fbar{margin-top:16px}
     .kpi.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}.k-val.since{font-size:19px;padding-top:6px}
     .go{color:var(--faint)}
     tr:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}

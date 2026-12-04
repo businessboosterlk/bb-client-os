@@ -235,10 +235,6 @@ import { WorkSoonComponent } from '../../ui/work-soon.component';
     .tick .box{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line-2);display:grid;place-items:center;color:var(--on-accent);transition:background 120ms var(--ease),border-color 120ms var(--ease)}
     .tick bb-icon{--ico:15px;opacity:0}.tick.on .box{background:var(--brand);border-color:var(--brand)}.tick.on bb-icon{opacity:1}
     .li .tx{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:40px;display:flex;flex-direction:column;justify-content:center}
-    .pill.new{background:var(--blue-soft);color:var(--blue);border-color:transparent}
-    .pill.over{background:var(--red-soft);color:var(--red);border-color:transparent}
-    .pill.quoted{background:var(--amber-soft);color:var(--amber);border-color:transparent}
-    .pill.won{background:var(--green-soft);color:var(--green);border-color:transparent}
     @media (hover:hover){.tick:hover .box{border-color:var(--brand)}}
     @media (prefers-reduced-motion:reduce){.tick .box{transition:none}}`]
 })

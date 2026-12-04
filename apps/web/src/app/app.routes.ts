@@ -19,17 +19,19 @@ const signedIn: CanActivateFn = () => {
   return s.user() ? true : r.createUrlTree(['/login']);
 };
 
+import { TodayComponent } from './pages/today.component';
 import { ChatComponent } from './pages/work/chat.component';
 import { WorkTasksComponent } from './pages/work/tasks.component';
 import { WorkPostsComponent } from './pages/work/posts.component';
 
-/* ONE SHELL, ONE BAR, FIVE PLACES (24 Oct 2026): Chat opens first, then Posts, Tasks, Sales and Library. The launcher
+/* ONE SHELL, ONE BAR (24 Oct 2026; Today added and opens first, 4 Dec 2026): Today, then Chat, Posts, Tasks, Sales and Library. The launcher
    with two doors is gone: the bar is the door now. Old addresses (/start, /sales/tasks) still land somewhere true. */
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
-  { path: 'start', pathMatch: 'full', redirectTo: 'chat' },
+  { path: 'start', pathMatch: 'full', redirectTo: 'today' },
   { path: '', component: ShellComponent, canActivate: [signedIn], children: [
-    { path: '', pathMatch: 'full', redirectTo: 'chat' },
+    { path: '', pathMatch: 'full', redirectTo: 'today' },
+    { path: 'today', component: TodayComponent, data: { title: 'Today', group: 'work' } },
     { path: 'chat', component: ChatComponent, data: { title: 'Chat', group: 'work' } },
     { path: 'posts', component: WorkPostsComponent, data: { title: 'Posts', group: 'work' } },
     { path: 'tasks', component: WorkTasksComponent, data: { title: 'Tasks', group: 'work' } },
@@ -47,5 +49,5 @@ export const routes: Routes = [
     { path: 'sales/follow-ups', component: FollowUpsComponent, data: { title: 'Follow ups', group: 'sales' } },
     { path: 'sales/tasks', pathMatch: 'full', redirectTo: 'sales/follow-ups' }
   ] },
-  { path: '**', redirectTo: 'chat' }
+  { path: '**', redirectTo: 'today' }
 ];

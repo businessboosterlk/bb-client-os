@@ -61,7 +61,7 @@ export async function runSelftest(cast: CastService, data: DataService){
     ok('rail carries three groups, the work with Business Booster, Library and Sales, with dividers', document.querySelectorAll('.rail .grp').length === 3 && document.querySelectorAll('.rail hr.div').length === 2);
     ok('the work with Business Booster and the screen on show are open, the rest folded', (() => { const g = [...document.querySelectorAll('.rail .grp')]; const cur = g.find(x => x.querySelector('a[aria-current="page"]'));
       return !!g[0] && !g[0].classList.contains('off') && (!cur || !cur.classList.contains('off')); })());
-    ok('the phone bar carries five places, Chat first', desk || [...document.querySelectorAll('.bm-btn')].map(b => (b as HTMLElement).dataset['act']).join(',') === 'tab-chat,tab-posts,tab-tasks,tab-sales,tab-library',
+    ok('the phone bar carries six places, Today first', desk || [...document.querySelectorAll('.bm-btn')].map(b => (b as HTMLElement).dataset['act']).join(',') === 'tab-today,tab-chat,tab-posts,tab-tasks,tab-sales,tab-library',
       [...document.querySelectorAll('.bm-btn')].map(b => (b as HTMLElement).dataset['act']).join(','));
     ok('every icon is a stroke svg, none an image or emoji', [...document.querySelectorAll('bb-icon svg')].length > 0 && [...document.querySelectorAll('.rail nav a')].every(a => a.querySelector('svg')));
     ok('the phone bar is a small floating pill, not a full-width strip', desk || (tabs.getBoundingClientRect().width < innerWidth * 0.75 && parseFloat(getComputedStyle(tabs).borderRadius) >= 16), desk ? 'desk' : Math.round(tabs.getBoundingClientRect().width) + 'px of ' + innerWidth);
@@ -82,9 +82,8 @@ export async function runSelftest(cast: CastService, data: DataService){
       const b = document.body, had = b.classList.contains('sheet-open'), y = scrollY; b.classList.add('sheet-open'); const off = getComputedStyle(bar).pointerEvents === 'none';
       if (!had) b.classList.remove('sheet-open'); scrollTo(0, y); return off; })());
     ok('the page never becomes a stacking context that traps its drawers', (() => { const p = document.querySelector('.page'); if (!p) return false; const f = getComputedStyle(p).animationFillMode; return f !== 'both' && f !== 'forwards'; })());
-    ok('the column head is centred: mark, name, time and client share one axis', (() => { const r = document.querySelector('.rail')?.getBoundingClientRect(); if (!r || desk === false && getComputedStyle(document.querySelector('.rail')!).visibility === 'hidden') return true;
-      const mid = r.left + r.width / 2; return ['.r-mark', '.r-eyebrow', '.r-clock strong', '.r-client'].every(sel => { const e = document.querySelector(sel)?.getBoundingClientRect(); return !!e && e.width > 0 && Math.abs(e.left + e.width / 2 - mid) < 3; }); })());
-    ok('the time reads at a glance: 26px or larger', (() => { const e = document.querySelector('.r-clock strong'); return !!e && parseFloat(getComputedStyle(e).fontSize) >= 26 && /^\d{2}:\d{2}$/.test(e.textContent || ''); })());
+    /* 4 Dec 2026, the black and white rail: the head is set left like the rest of the column and carries no clock */
+    ok('the rail says whose Hub this is', (() => { const r = document.querySelector('.rail'); if (!r || desk === false && getComputedStyle(r).visibility === 'hidden') return true; const e = document.querySelector('.r-client strong'); return !!e && !!(e.textContent || '').trim(); })());
     ok('tap targets in the rail and tab bar are 40px or taller', [...document.querySelectorAll('.rail nav a, .bm-btn')].filter(a => a.getBoundingClientRect().height > 0).every(a => a.getBoundingClientRect().height >= 40));
   } else {
     /* no shell on this screen: since 24 Oct 2026 that is only ever the door (the launcher was replaced by the bar) */
