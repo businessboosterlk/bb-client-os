@@ -3,6 +3,9 @@
  *  by scripts/deploy-railway.sh, and the root address opens it. One address means the app never calls across sites.
  *  Who may call from another site (the panel inside the SMM Workspace and the Command Centre) is decided in middleware.js. */
 const nextConfig = {
+  /* nothing here uses next/image, so its optimiser stays off: it is a whole server surface with its own advisories
+     (the SVG remote code execution fixed in 15.5.29, 10 Dec 2026) and no page of ours needs it */
+  images: { unoptimized: true },
   async rewrites(){ return [{ source: '/', destination: '/index.html' }]; },
   async headers(){ return [
     { source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },

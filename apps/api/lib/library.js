@@ -5,6 +5,7 @@
    server. A section with no rows keeps what the cast carried, so a new client's business
    profile shows from day one. */
 import { mode, supa } from './store.js';
+import { oops } from './log.js';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const byOrder = (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || (a.id ?? 0) - (b.id ?? 0);
 const day = r => String(r.updated_at || '').slice(0, 10);
@@ -48,10 +49,10 @@ export async function withLibrary(config){
       const { data, error } = await db.from('bb_library_items')
         .select('id,kind,month,title,sub,url,sort,hidden,updated_at').eq('client_slug', config.slug)
         .order('id', { ascending: true }).range(off, off + 999);
-      if (error) return config;
+      if (error) { oops('library', error); return config; }
       rows.push(...data);
       if (data.length < 1000) break;
     }
     return mergeLibrary(config, rows);
-  } catch { return config; }
+  } catch (e) { oops('library', e); return config; }
 }

@@ -21,7 +21,18 @@ export async function POST(req){
     if (!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/.test(b.group)) return Response.json({ error: 'group must be a chat.whatsapp.com invite link' }, { status: 400 });
     bb.group = b.group;
   } else if (existing?.config?.bb?.group) bb.group = existing.config.bb.group;
-  const aliases = [...new Set([slug, ...(b.aliases || []).map(norm)].filter(Boolean))];
+  const aliases = [...new Set([slug, ...(Array.isArray(b.aliases) ? b.aliases : []).map(norm)].filter(Boolean))];
+  /* the door matches what a person types against every client's names: one name must open one client only
+     (end to end review, 10 Dec 2026: two clients sharing a name opened whichever the database happened to return) */
+  const odd = aliases.filter(a => !/^[a-z0-9.-]{1,80}$/.test(a));
+  if (odd.length) return Response.json({ error: 'a name may hold letters, digits, dots and hyphens only: ' + odd.join(', ') }, { status: 400 });
+  const { data: clash, error: clashErr } = await s.from('os_clients').select('slug,aliases').neq('slug', slug)
+    .or(`slug.in.(${aliases.join(',')}),aliases.ov.{${aliases.join(',')}}`).limit(20);
+  if (clashErr) return Response.json({ error: clashErr.message }, { status: 500 });
+  if (clash && clash.length) {
+    const taken = aliases.filter(a => clash.some(c => c.slug === a || (c.aliases || []).includes(a)));
+    return Response.json({ error: 'already the name of another client: ' + taken.join(', ') + ' (' + clash.map(c => c.slug).join(', ') + ')' }, { status: 409 });
+  }
   const { error } = await s.from('os_clients').upsert({ slug, name: b.name, aliases, config: { ...b.cast, slug, name: b.name, bb }, seats, active: true, updated_at: new Date().toISOString() });
   if (error) return Response.json({ error: error.message }, { status: 500 });
   return Response.json({ slug, aliases, people: 'add them with POST /api/bb/people', group: !!bb.group });

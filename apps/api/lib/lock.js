@@ -16,8 +16,14 @@ const SECONDS = Math.max(1, parseInt(process.env.HUB_LOCK_SECONDS || '900', 10) 
 const WIDE = TRIES * 4;
 const book = (globalThis.__hubLocks ||= new Map());
 
+/* WHO IS CALLING, from the address the host's own proxy saw (end to end review, 10 Dec 2026). The FIRST entry of
+   X-Forwarded-For is whatever the caller typed: a new made up address on every try opened a fresh count each time and the
+   lock never closed. A proxy writes its own entry at the RIGHT end (or replaces the header with that one entry), so the
+   entry HUB_PROXY_HOPS from the right is the one nobody outside can choose. One proxy (Railway's edge) is the default. */
+const HOPS = Math.max(1, parseInt(process.env.HUB_PROXY_HOPS || '1', 10) || 1);
 export function caller(req){
-  const f = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  const chain = (req.headers.get('x-forwarded-for') || '').split(',').map(s => s.trim()).filter(Boolean);
+  const f = chain.length ? chain[Math.max(0, chain.length - HOPS)] : '';
   return (f || req.headers.get('x-real-ip') || 'unknown').slice(0, 64);
 }
 const keys = (name, who) => [`n:${name}|${who}`, `c:${who}`];

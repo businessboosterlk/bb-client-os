@@ -5,9 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import { work } from './work-store.js';
 import { mode } from './store.js';
-import { session, deny, who } from './auth.js';
+import { signedIn, deny, who } from './auth.js';
 import { poke, pokesFor } from './live.js';
 import { signUpload, signView } from './files.js';
+import { oops } from './log.js';
 
 function json(body, status = 200) {
   return Response.json(body, { status });
@@ -15,6 +16,17 @@ function json(body, status = 200) {
 
 function bad(msg) {
   return json({ error: msg }, 400);
+}
+
+/* WHAT A FAILED WRITE SAYS. Memory mode throws plain sentences meant for the person (they mirror the table's checks).
+   The database throws its own words ("invalid input syntax for type uuid"), which reached the screen as they were: now
+   they are logged and the person reads one plain line. A check the row failed is a 400; anything else (the database
+   down or slow) is a 503 the app can try again. */
+function failed(where, e) {
+  if (mode !== 'supabase') return bad(e?.message || 'That did not work.');
+  oops(where, e);
+  return /^2[23]/.test(String(e?.code || '')) ? bad('That could not be saved. Check it and try again.')
+    : json({ error: 'The Hub could not save that. Try again in a moment.' }, 503);
 }
 
 function no(msg) {
@@ -36,12 +48,6 @@ async function body(req) {
   } catch {
     return null;
   }
-}
-
-function open(req, slug) {
-  const s = session(req, slug);
-  if (!s) return null;
-  return { me: who(s) };
 }
 
 function txt(v, n) {
@@ -73,14 +79,14 @@ async function card(slug, me, event, refKind, refId, extra = {}) {
 }
 
 export async function getBook(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   return json({ ...(await work.book(slug)), me: { name: me.name, role: me.role, side: me.side } });
 }
 
 export async function getOne(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   const url = new URL(req.url);
@@ -93,7 +99,7 @@ export async function getOne(req, slug) {
 }
 
 export async function postMsg(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   try {
@@ -154,12 +160,12 @@ export async function postMsg(req, slug) {
     await poke(slug, 'msg', m.id);
     return json(m, 201);
   } catch (e) {
-    return bad(e.message);
+    return failed('postMsg', e);
   }
 }
 
 export async function postSeen(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   if (me.side !== 'bb') return no('Only the team marks messages seen.');
@@ -173,12 +179,12 @@ export async function postSeen(req, slug) {
     }
     return json({ seen: n });
   } catch (e) {
-    return bad(e.message);
+    return failed('postSeen', e);
   }
 }
 
 export async function postTask(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   try {
@@ -259,12 +265,12 @@ export async function postTask(req, slug) {
     await card(slug, me, 'task-made', 'task', t.id, A ? { reply_to: source_msg } : {});
     return json(t, 201);
   } catch (e) {
-    return bad(e.message);
+    return failed('postTask', e);
   }
 }
 
 export async function patchTask(req, slug, id) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   try {
@@ -328,12 +334,12 @@ export async function patchTask(req, slug, id) {
     if (cardEvent) await card(slug, me, cardEvent, 'task', id, cardExtra);
     return json(next);
   } catch (e) {
-    return bad(e.message);
+    return failed('patchTask', e);
   }
 }
 
 export async function deleteTask(req, slug, id) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   try {
@@ -349,12 +355,12 @@ export async function deleteTask(req, slug, id) {
     await poke(slug, 'task', id);
     return new Response(null, { status: 204 });
   } catch (e) {
-    return bad(e.message);
+    return failed('deleteTask', e);
   }
 }
 
 export async function postPost(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   if (me.side !== 'bb') return no('Only the team puts up a post.');
@@ -399,12 +405,12 @@ export async function postPost(req, slug) {
     await poke(slug, 'post', p.id);
     return json(p, 201);
   } catch (e) {
-    return bad(e.message);
+    return failed('postPost', e);
   }
 }
 
 export async function actOnPost(req, slug, id) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   try {
@@ -480,23 +486,25 @@ export async function actOnPost(req, slug, id) {
     if (b.status !== undefined) {
       if (me.side !== 'bb') return no('Only the team sets a post status.');
       if (b.status !== 'planned' && b.status !== 'live') return bad('The team sets planned or live; only the client approves.');
-      let slot = null;
+      /* the slot changes only when one is sent. Sending slot: null with every status put NULL into a NOT NULL column, so
+         Mark live failed on the database while memory mode forgave it (end to end review, 10 Dec 2026) */
+      const patch = { status: b.status };
       if (b.slot !== undefined && b.slot !== null) {
         if (!isTime(b.slot)) return bad('The slot must be a readable time.');
-        slot = new Date(b.slot).toISOString();
+        patch.slot = new Date(b.slot).toISOString();
       }
-      const next = await work.updatePost(slug, id, { status: b.status, slot });
+      const next = await work.updatePost(slug, id, patch);
       await poke(slug, 'post', id);
       return json(next);
     }
     return bad('Nothing to do.');
   } catch (e) {
-    return bad(e.message);
+    return failed('actOnPost', e);
   }
 }
 
 export async function postFile(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   try {
@@ -542,12 +550,12 @@ export async function postFile(req, slug) {
     const upload = await signUpload(slug, id, path, b.mime);
     return json({ id: f.id, upload }, 201);
   } catch (e) {
-    return bad(e.message);
+    return failed('postFile', e);
   }
 }
 
 export async function getFileLink(req, slug, id) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   const f = await work.getFile(slug, id);
@@ -556,7 +564,7 @@ export async function getFileLink(req, slug, id) {
 }
 
 export async function getPokes(req, slug) {
-  const s = session(req, slug);
+  const s = await signedIn(req, slug);
   if (!s) return deny();
   const me = who(s);
   if (mode === 'supabase') return gone();

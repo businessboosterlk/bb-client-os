@@ -5,7 +5,7 @@
      PATCH {slug, id, rotate: true}        a new code for that person
      PATCH {slug, id, revoke: true}        stop that person's code
      GET   ?slug=<slug>                    the people, never a code or a hash */
-import { isAdmin, deny } from '../../../../lib/auth.js';
+import { isAdmin, deny, forgetPerson } from '../../../../lib/auth.js';
 import { mode, supa } from '../../../../lib/store.js';
 import { hashCode, newCode, norm } from '../../../../lib/clients.js';
 export const dynamic = 'force-dynamic';
@@ -37,10 +37,15 @@ export async function PATCH(req){
   const { data: p } = await s.from('os_people').select('id,side,revoked_at').eq('client', slug).eq('id', b.id).maybeSingle();
   if (!p) return Response.json({ error: 'Not found' }, { status: 404 });
   if (b.revoke === true) {
-    const { error } = await s.from('os_people').update({ revoked_at: new Date().toISOString() }).eq('client', slug).eq('id', b.id);
+    /* revoking twice keeps the first date: the record says when the person was actually stopped */
+    if (p.revoked_at) { forgetPerson(slug, b.id); return Response.json({ id: b.id, revoked: true, since: p.revoked_at }); }
+    const { error } = await s.from('os_people').update({ revoked_at: new Date().toISOString() }).eq('client', slug).eq('id', b.id).is('revoked_at', null);
+    /* this copy of the API turns their token away now; every other copy within a minute (lib/auth.js, signedIn) */
+    forgetPerson(slug, b.id);
     return error ? Response.json({ error: error.message }, { status: 500 }) : Response.json({ id: b.id, revoked: true });
   }
-  if (b.rotate === true && !p.revoked_at) {
+  if (b.rotate === true && p.revoked_at) return Response.json({ error: 'That person was revoked. Add them again with POST to get a new code.' }, { status: 409 });
+  if (b.rotate === true) {
     const code = newCode(await prefixFor(s, slug, p.side)), h = hashCode(code);
     const { error } = await s.from('os_people').update({ code_salt: h.salt, code_hash: h.hash }).eq('client', slug).eq('id', b.id);
     return error ? Response.json({ error: error.message }, { status: 500 }) : Response.json({ id: b.id, code });
