@@ -3,7 +3,7 @@
    lead) and its PEOPLE (os_people): one named person per code, stored only as a salted scrypt hash. */
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { scrypt, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mode, supa } from './store.js';
 
 /* memory mode reads its clients from the cast files. A test names its own folder of test casts. */
@@ -13,9 +13,13 @@ export const norm = s => String(s || '').trim().toLowerCase().replace(/^https?:\
 export function hashCode(code, salt = randomBytes(12).toString('hex')){
   return { salt, hash: scryptSync(String(code).replace(/[\s-]/g, '').toUpperCase(), salt, 32).toString('hex') };
 }
-export function checkCode(code, seat){
-  if (!seat || seat.revoked) return false;
-  const h = scryptSync(String(code).replace(/[\s-]/g, '').toUpperCase(), seat.salt, 32);
+/* NEVER scryptSync AT THE DOOR (end to end review, 10 Dec 2026). One check takes about 55 ms, and the door checks the typed
+   code against every person on the client. Done synchronously it froze the whole server, every client's every request,
+   for that long on each try. scrypt runs on a worker thread; one person after another, so a sign in holds one thread. */
+const scryptAsync = (code, salt) => new Promise((res, rej) => scrypt(code, salt, 32, (err, key) => err ? rej(err) : res(key)));
+export async function checkCode(code, seat){
+  if (!seat || seat.revoked || !seat.salt || !seat.hash) return false;
+  const h = await scryptAsync(String(code).replace(/[\s-]/g, '').toUpperCase(), seat.salt);
   const want = Buffer.from(seat.hash, 'hex');
   return h.length === want.length && timingSafeEqual(h, want);
 }
@@ -39,9 +43,10 @@ export async function findClient(typed){
   if (!/^[a-z0-9.-]{1,80}$/.test(t)) return null;   /* a name is letters, digits, dots and hyphens; anything else never reaches the filter below (door finding 1, 28 Sep 2026) */
   if (mode !== 'supabase') return (await fileClients()).find(c => c.slug === t || c.aliases.map(norm).includes(t)) || null;
   const s = await supa();
-  const { data, error } = await s.from('os_clients').select('*').eq('active', true).or(`slug.eq.${t},aliases.cs.{${t}}`).limit(1);
+  /* the slug first, then the oldest name: the same answer every time, even if two clients ever shared a name */
+  const { data, error } = await s.from('os_clients').select('*').eq('active', true).or(`slug.eq.${t},aliases.cs.{${t}}`).order('created_at', { ascending: true }).limit(5);
   if (error) throw error;
-  return data[0] || null;
+  return (data || []).find(c => c.slug === t) || (data || [])[0] || null;
 }
 export async function loadCast(slug){
   if (!/^[a-z0-9-]{2,40}$/.test(slug)) return null;
@@ -63,7 +68,10 @@ export async function verifySeat(client, code){
   const s = await supa();
   const { data, error } = await s.from('os_people').select('id,name,role,side,code_salt,code_hash').eq('client', client.slug).is('revoked_at', null).limit(200);
   if (error) throw error;
-  const p = (data || []).find(r => checkCode(code, { salt: r.code_salt, hash: r.code_hash }));
+  /* a code is three groups (ABC-DEFG-HJKL); anything else matches nobody and costs no hashing */
+  if (!/^[A-Z0-9]{1,3}-?[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(String(code || '').replace(/\s/g, '').toUpperCase())) return null;
+  let p = null;
+  for (const r of data || []) if (await checkCode(code, { salt: r.code_salt, hash: r.code_hash })) { p = r; break; }
   if (!p) return null;
   await s.from('os_people').update({ last_in_at: new Date().toISOString() }).eq('client', client.slug).eq('id', p.id);
   return { id: p.id, name: p.name, role: p.role, side: p.side, label: p.name };

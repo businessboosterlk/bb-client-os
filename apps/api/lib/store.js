@@ -6,6 +6,10 @@
    Every read and write is scoped by client slug. No path reads across clients. */
 const KINDS = new Set(['enquiries', 'deals', 'customers', 'tasks', 'activities']);
 export const mode = process.env.DATA_MODE || (process.env.SUPABASE_SERVICE_ROLE_KEY ? 'supabase' : 'memory');
+/* A MODE THIS CODE DOES NOT KNOW IS A STOP, never memory (end to end review, 10 Dec 2026). DATA_MODE=postgres, the
+   Railway plan's word, used to fall through to memory mode on the public address: the demo code opened the door and
+   sessions were signed with the development secret. Now the server refuses to answer and the host keeps the last good copy. */
+if (mode !== 'memory' && mode !== 'supabase') throw new Error(`DATA_MODE=${mode} is not a mode this build knows (memory or supabase). Refusing to start.`);
 /* THE DATABASE HANDS OVER 1,000 ROWS AT MOST AND SAYS NOTHING. Every list read names a limit and
    an offset, ordered on a stable pair (made, then id), and the app pages until a short page
    comes back. A read that names no limit gets the first page, never an unbounded one. */
@@ -49,6 +53,8 @@ export async function supa(){
   return sb;
 }
 const flat = r => ({ ...r.data, id: r.id, createdAt: r.created_at, updatedAt: r.updated_at });
+/* an id that is not the table's own shape (a device id, a typo) is simply not there: never a database error and a 500 */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const supabase = {
   async list(slug, kind, { limit = PAGE_DEFAULT, offset = 0 } = {}){
     const n = Math.min(limit, PAGE_MAX);
@@ -56,14 +62,14 @@ const supabase = {
       .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + n - 1);
     if (error) throw error; return data.map(flat);
   },
-  async get(slug, kind, id){ const { data, error } = await (await supa()).from('os_records').select('*').eq('client', slug).eq('kind', kind).eq('id', id).maybeSingle(); if (error) throw error; return data ? flat(data) : null; },
+  async get(slug, kind, id){ if (!UUID.test(id)) return null; const { data, error } = await (await supa()).from('os_records').select('*').eq('client', slug).eq('kind', kind).eq('id', id).maybeSingle(); if (error) throw error; return data ? flat(data) : null; },
   async create(slug, kind, data){ const { id, createdAt, updatedAt, ...doc } = data; const { data: row, error } = await (await supa()).from('os_records').insert({ client: slug, kind, data: doc }).select().single(); if (error) throw error; return flat(row); },
   async update(slug, kind, id, patch){
     const cur = await this.get(slug, kind, id); if (!cur) return null;
     const { id: _i, createdAt, updatedAt, ...doc } = { ...cur, ...patch };
     const { data: row, error } = await (await supa()).from('os_records').update({ data: doc, updated_at: now() }).eq('client', slug).eq('kind', kind).eq('id', id).select().single(); if (error) throw error; return flat(row);
   },
-  async remove(slug, kind, id){ const { error } = await (await supa()).from('os_records').delete().eq('client', slug).eq('kind', kind).eq('id', id); if (error) throw error; return true; },
+  async remove(slug, kind, id){ if (!UUID.test(id)) return false; const { error } = await (await supa()).from('os_records').delete().eq('client', slug).eq('kind', kind).eq('id', id); if (error) throw error; return true; },
   async audit(slug, seat, action, kind, record_id){ try { await (await supa()).from('os_audit').insert({ client: slug, seat, action, kind, record_id: /^[0-9a-f-]{36}$/.test(record_id || '') ? record_id : null }); } catch {} },
   /* VISITS live in os_audit, which already exists and already takes one row per thing a seat did:
      action 'seen-open' | 'seen-view' | 'seen-tap', kind '<src>:<detail>'. os_records only accepts the

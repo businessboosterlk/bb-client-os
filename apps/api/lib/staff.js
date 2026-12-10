@@ -3,6 +3,7 @@
    the person must be on the active team, and the answer is a Hub token for one client on Business Booster's side. */
 import { mode, supa } from './store.js';
 import { issue, topicFor } from './auth.js';
+import { allowed, namesFor, onRoster } from './team.js';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -12,23 +13,24 @@ async function staffFrom(req) {
 
   if (mode === 'memory') {
     if (process.env.HUB_STAFF_TEST_TOKEN && process.env.HUB_STAFF_TEST_TOKEN === bearer) {
-      return { name: 'Tiana', role: 'SMM' };
+      return { name: 'Tiana', role: 'SMM', email: 'tiana@test.local' };
     }
     return null;
   }
+  if (!bearer) return null;
 
   const s = await supa();
   const { data, error } = await s.auth.getUser(bearer);
   const user = data && data.user;
   if (error || !user) return null;
-  /* the name the system gave the person; five BB sign ins carry none, so the email before the @ (and before any dot) is tried:
-     hithesh@, tiana@, nirvana.smm@ (checked 25 Oct 2026). The ACTIVE roster decides either way. */
-  const meta = user.user_metadata || {};
-  const local = String(user.email || '').split('@')[0].split('.')[0];
-  const tries = [meta.name, meta.full_name, local].map(v => String(v || '').replace(/[^A-Za-z ]/g, '').trim()).filter(Boolean);
-  for (const name of tries) {
-    const { data: member } = await s.from('team_members').select('name,role').eq('active', true).ilike('name', name).limit(1);
-    if (member && member.length) return { name: member[0].name, role: meta.role || member[0].role || '' };
+  /* a CONFIRMED email on the HUB_STAFF list (lib/team.js), then the active roster. The profile's own name and role, which
+     the person can edit, are never read. */
+  if (!user.email || !user.email_confirmed_at) return null;
+  const entry = allowed(user.email);
+  if (!entry) return null;
+  for (const name of namesFor(user.email, entry)) {
+    const member = await onRoster(name);
+    if (member) return { name: member.name, role: member.role, email: user.email.toLowerCase() };
   }
   return null;
 }
@@ -40,7 +42,7 @@ export function roleWords(role) {
 
 async function clientsWithApp() {
   if (mode === 'memory') {
-    const dir = path.resolve(process.env.HUB_CASTS_DIR);
+    const dir = process.env.HUB_CASTS_DIR ? path.resolve(process.env.HUB_CASTS_DIR) : path.resolve(process.cwd(), '..', '..', 'casts');
     const files = await readdir(dir);
     const clients = [];
     for (const file of files) {
@@ -86,7 +88,8 @@ export async function staffToken(req) {
 
   /* the roster keeps some names in capitals (THULAIB): the client sees Thulaib */
   const w = who.name.split(' ')[0]; const first = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-  const person = { id: null, name: first, role: roleWords(who.role), side: 'bb' };
+  /* staff: who to check again on every request (lib/auth.js), the roster name and the email that let them in */
+  const person = { id: null, name: first, role: roleWords(who.role), side: 'bb', staff: { name: who.name, email: who.email } };
   const live = process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY
     ? { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY, topic: topicFor(hub.slug) }
     : null;

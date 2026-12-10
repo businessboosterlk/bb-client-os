@@ -1,10 +1,10 @@
 import { store, validKind } from '../../../../../lib/store.js';
-import { session, deny } from '../../../../../lib/auth.js';
+import { signedIn, deny } from '../../../../../lib/auth.js';
 export const dynamic = 'force-dynamic';
 async function gate(req, params){
   const { slug, table, id } = await params;
   if (!validKind(table)) return { err: Response.json({ error: 'Unknown table' }, { status: 404 }) };
-  const s = session(req, slug); if (!s) return { err: deny() };
+  const s = await signedIn(req, slug); if (!s) return { err: deny() };
   return { slug, table, id, seat: s.seat };
 }
 export async function GET(req, { params }){ const g = await gate(req, params); if (g.err) return g.err; const row = await store.get(g.slug, g.table, g.id); return row ? Response.json(row) : Response.json({ error: 'Not found' }, { status: 404 }); }

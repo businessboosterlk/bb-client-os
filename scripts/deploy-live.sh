@@ -8,6 +8,9 @@
 #   bash scripts/deploy-live.sh api      the server only
 #   bash scripts/deploy-live.sh app      the app only (needs the server's address in HUB_API_URL)
 set -euo pipefail
+# RETIRED (10 Dec 2026). The Hub runs on Railway: scripts/deploy-railway.sh. Running this would put a SECOND live server on
+# Vercel beside it. Kept only as a record of the Stage 2 setup.
+echo "STOP: retired. The Hub deploys with: bash scripts/deploy-railway.sh"; exit 1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export PATH="$HOME/.local/node/bin:$PATH"
 V="npx --yes vercel@63.1.0"; WHAT="${1:-}"
 API_DIR="$HOME/bb-systems/the-hub-api"; APP_DIR="$HOME/bb-systems/the-hub"

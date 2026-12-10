@@ -1,3 +1,7 @@
+-- LEGACY, NOT THE LIVE SCHEMA (noted 10 Dec 2026). The code never reads these five tables: the Sales book lives in ONE table,
+-- os_records (client, kind, data jsonb), beside os_clients and os_audit. Those three have no create script in this repo yet;
+-- mould/railway/PLAN.md lists their columns as read from the live database. The workspace tables are in
+-- 2026-10-24-hub-stage2-workspace.sql.
 -- BB Client OS tables. NOT applied by any code. Thulaib approves schema changes.
 -- Every row carries the client slug; the API only ever reads its own slug.
 create table if not exists os_enquiries (

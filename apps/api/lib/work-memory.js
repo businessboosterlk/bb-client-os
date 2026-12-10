@@ -306,6 +306,8 @@ export async function updatePost(slug, id, patch) {
   const r = room(slug);
   const post = postOfSlug(slug, id);
   if (!post) return null;
+  /* os_posts.slot is NOT NULL: memory refuses what the table refuses, or a test passes here and fails on the database */
+  if ('slot' in patch && patch.slot == null) throw new Error('null value in column "slot" of relation "os_posts" violates not-null constraint');
   if (patch.status) post.status = patch.status;
   if (patch.slot) post.slot = patch.slot;
   if (patch.decide_by) post.decide_by = patch.decide_by;

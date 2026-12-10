@@ -19,6 +19,7 @@ scripts/sync-casts.mjs  copies casts into the static build
 npm install
 npm run casts
 npm run dev:web      # Angular on http://localhost:8761/?c=demo   (PIN 1111 in the demo cast)
+                     # on Windows run dev:api and dev:web in two terminals: `npm run dev` starts only the API there
 npm run dev:api      # Next API on http://localhost:8760/api/health
 npm run check        # stack standard + cast guard
 ```
@@ -79,11 +80,36 @@ A cast's `data.mode` decides where rows live:
            `DATA_MODE=supabase` (service role key server side, tables in `apps/api/sql/schema.sql`,
            which is NOT applied by code: a schema change needs Thulaib's yes).
 
-## Casting a client
+## Putting a client on the Hub (the server)
 
-1. Copy `casts/demo.json` to `casts/<slug>.json`, change the brand hex, name, WhatsApp number,
-   users, stages and words. Load the library metadata from the client's BB rows.
-2. `node scripts/check-casts.mjs` must print ALL GREEN.
-3. `npm run build` and deploy `apps/web/dist/web/browser`. The link is `?c=<slug>`.
+Rewritten 10 Dec 2026. The old way (copy `casts/demo.json`, publish the static site with a PIN) is for the demo only: a
+cast in `casts/` is a public file, PIN and all.
 
-The master is never edited per client.
+1. Write `casts/private/<slug>.json` (gitignored): `data.mode` is `"api"`, no `pin`, brand, words, stages, library
+   metadata, `bb.client_id` if the team should reach it from BB's systems. `node scripts/check-casts.mjs` must print ALL GREEN.
+2. `HUB_API=... BB_ADMIN_SECRET=... node scripts/onboard.mjs casts/private/<slug>.json [--group <invite link>]`.
+   A name the client might type that already belongs to another client is refused.
+3. Add every person, each with their own code, printed once:
+   `node scripts/people.mjs add <slug> client "Amara" "Owner"`, `... add <slug> bb "Tiana" "Social media manager"`.
+   `people.mjs list | rotate | revoke` for the rest. A revoked person is signed out within a minute.
+
+## Settings on the server (Railway)
+
+| Setting | What it does |
+|---|---|
+| `DATA_MODE=supabase` | the only mode for the live server. Any word the build does not know stops the server |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | the database, server side; the public key for the live channel |
+| `HUB_SECRET` | signs every session. Set it: without it the secret is made from the database key |
+| `BB_ADMIN_SECRET` | the admin door (`onboard.mjs`, `people.mjs`, `visits.mjs`) |
+| `HUB_ORIGINS` | the sites that may call the API from a browser |
+| `HUB_STAFF` | who may come in from BB's own systems: `name@domain`, `*@domain`, optionally `=Roster Name`. Empty: nobody |
+| `HUB_PROXY_HOPS` | proxies in front of the server (default 1, Railway's edge) |
+
+`/api/health` says the process answers. `/api/ready` says it can let someone in (secret, database, roster); Railway's
+deploy check uses it, so a deploy that cannot reach the database never replaces the working copy.
+
+## Deploying
+
+`bash scripts/deploy-railway.sh` checks the settings by name, runs the two API suites, stamps and builds, pins the
+server's packages to the tested versions, sends, and reads the live address back until it serves the new stamp and is
+ready. `scripts/deploy-live.sh` (Vercel) is retired. The demo still goes out with `bash scripts/deploy-pages.sh`.

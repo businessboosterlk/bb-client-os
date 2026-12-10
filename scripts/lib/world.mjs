@@ -2,9 +2,14 @@
    The door is WALKED, never skipped: the runner types the demo business and the demo code that the
    door itself prints, so a broken sign in breaks every run (test-the-door-people-walk-through). */
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { createRequire } from 'node:module'; import os from 'node:os';
 const require = createRequire(import.meta.url);
-export const { chromium, webkit } = require(process.env.HOME + '/bb-systems/batch/node_modules/playwright');
+/* THE BROWSER, FOUND WHEREVER IT IS (10 Dec 2026). The runners named one folder on one Mac, so on any other machine every
+   runner died at its first line, even the two that never open a browser (tenant wall, workspace contract). Tried in order:
+   HUB_PLAYWRIGHT, ~/bb-systems/batch, then an ordinary install. Not found: the API runners carry on, a browser runner says so. */
+const pw = (() => { for (const p of [process.env.HUB_PLAYWRIGHT, path.join(os.homedir(), 'bb-systems/batch/node_modules/playwright'), 'playwright'].filter(Boolean)) { try { return require(p); } catch {} } return null; })();
+const missing = { launch: async () => { throw new Error('Playwright not found: set HUB_PLAYWRIGHT to its folder, or npm install playwright'); } };
+export const chromium = pw ? pw.chromium : missing, webkit = pw ? pw.webkit : missing;
 export const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 export const DIST = path.join(ROOT, 'apps/web/dist/web/browser');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };

@@ -4,6 +4,11 @@
 
 import { supa } from './store.js';
 
+/* an id that is not a uuid is simply not on this Hub, exactly as memory mode answers. Until 10 Dec 2026 the database
+   refused it with a type error, which reached the person as "invalid input syntax for type uuid" or a bare 500. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isId = id => typeof id === 'string' && UUID.test(id);
+
 function toMsg(row) {
   const msg = {
     id: row.id,
@@ -147,13 +152,14 @@ export async function book(slug) {
       const versions = versionsRes.data.filter(v => v.post_id === postRow.id);
       const approvals = approvalsRes.data.filter(a => a.post_id === postRow.id);
       return toPost(postRow, versions, approvals);
-    });
+    }).filter(p => p.versions.length > 0);
   }
 
   return { msgs, tasks, posts };
 }
 
 export async function getMsg(slug, id) {
+  if (!isId(id)) return null;
   const { data, error } = await (await supa())
     .from('os_messages')
     .select('*')
@@ -165,6 +171,7 @@ export async function getMsg(slug, id) {
 }
 
 export async function getTask(slug, id) {
+  if (!isId(id)) return null;
   const { data, error } = await (await supa())
     .from('os_work_tasks')
     .select('*')
@@ -176,6 +183,7 @@ export async function getTask(slug, id) {
 }
 
 export async function getPost(slug, id) {
+  if (!isId(id)) return null;
   const { data: postRow, error: postError } = await (await supa())
     .from('os_posts')
     .select('*')
@@ -208,6 +216,7 @@ export async function getPost(slug, id) {
 }
 
 export async function getFile(slug, id) {
+  if (!isId(id)) return null;
   const { data, error } = await (await supa())
     .from('os_files')
     .select('id,path,kind,mime,bytes,secs')
@@ -253,6 +262,8 @@ export async function addMsg(slug, row) {
 
 export async function markSeen(slug, ids) {
   if (ids.length > 200) throw new Error('Too many messages to mark seen.');
+  ids = ids.filter(isId);
+  if (!ids.length) return 0;
   const { data, error } = await (await supa())
     .from('os_messages')
     .update({ seen_at: new Date().toISOString() })
@@ -266,6 +277,7 @@ export async function markSeen(slug, ids) {
 }
 
 export async function taskBySource(slug, msgId) {
+  if (!isId(msgId)) return null;
   const { data, error } = await (await supa())
     .from('os_work_tasks')
     .select('*')
@@ -305,6 +317,7 @@ export async function addTask(slug, row) {
 }
 
 export async function updateTask(slug, id, patch) {
+  if (!isId(id)) return null;
   const updateRow = { ...patch, updated_at: new Date().toISOString() };
   const { data, error } = await (await supa())
     .from('os_work_tasks')
@@ -318,6 +331,7 @@ export async function updateTask(slug, id, patch) {
 }
 
 export async function removeTask(slug, id) {
+  if (!isId(id)) return false;
   const { data, error } = await (await supa())
     .from('os_work_tasks')
     .delete()
@@ -360,7 +374,12 @@ export async function addPost(slug, post, version) {
       made_by: version.made_by ?? null,
       at: new Date().toISOString()
     });
-  if (versionError) throw versionError;
+  /* two writes, no transaction: a post whose first version did not land is taken back out, never left with no version
+     (the Posts screen reads the latest version of every post) */
+  if (versionError) {
+    await (await supa()).from('os_posts').delete().eq('client', slug).eq('id', postRow.id);
+    throw versionError;
+  }
 
   return getPost(slug, postRow.id);
 }
@@ -404,6 +423,7 @@ export async function addVersion(slug, postId, version) {
 }
 
 export async function updatePost(slug, id, patch) {
+  if (!isId(id)) return null;
   const updateRow = { updated_at: new Date().toISOString() };
   if (patch.status !== undefined) updateRow.status = patch.status;
   if (patch.slot !== undefined) updateRow.slot = patch.slot;

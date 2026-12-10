@@ -3,6 +3,7 @@ import { issue, topicFor } from '../../../lib/auth.js';
 import { store } from '../../../lib/store.js';
 import { withLibrary } from '../../../lib/library.js';
 import { caller, lockedFor, wrong, right, words } from '../../../lib/lock.js';
+import { oops } from '../../../lib/log.js';
 export const dynamic = 'force-dynamic';
 /* the door: business name plus code. Same answer for a wrong name and a wrong code,
    and a small delay, so nobody can tell the two apart by trying. After repeated wrong
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req){
   /* a door that cannot reach its database (no key yet, or the database down) says so in words, never a bare 500 */
   try { return await door(req); }
-  catch { return Response.json({ error: 'The Hub cannot open right now. Try again in a few minutes.' }, { status: 503 }); }
+  catch (e) { oops('login', e); return Response.json({ error: 'The Hub cannot open right now. Try again in a few minutes.' }, { status: 503 }); }
 }
 async function door(req){
   const body = await req.json().catch(() => ({}));
