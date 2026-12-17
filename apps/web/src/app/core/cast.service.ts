@@ -53,6 +53,8 @@ export class CastService {
     return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
   }
   isGroup(){ return !!this.cast()?.bb?.group; }
+  /* the client's WhatsApp group as BB's admin set it (scripts/group.mjs), its invite address only; '' when none is set */
+  group(): string { const m = /^https:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,})/.exec(this.cast()?.bb?.group || ''); return m ? 'https://chat.whatsapp.com/' + m[1] : ''; }
   word(k: string, fallback: string) { return this.words()[k] || fallback; }
   /* nothing yet, written with its currency and never split from it */
   zero() { return `${this.word('currency', 'LKR')}\u00a00`; }

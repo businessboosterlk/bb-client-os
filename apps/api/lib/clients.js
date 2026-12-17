@@ -76,3 +76,12 @@ export async function verifySeat(client, code){
   await s.from('os_people').update({ last_in_at: new Date().toISOString() }).eq('client', client.slug).eq('id', p.id);
   return { id: p.id, name: p.name, role: p.role, side: p.side, label: p.name };
 }
+/* A WHATSAPP GROUP INVITE, as WhatsApp hands it out today: https://chat.whatsapp.com/<code>?mode=gi_t (16 Dec 2026: the
+   ?mode ending was refused). Kept as the bare invite, https://chat.whatsapp.com/<code>; anything else is not a group link. */
+export function groupLink(v){
+  try {
+    const u = new URL(String(v || '').trim());
+    const m = /^\/([A-Za-z0-9]{10,})\/?$/.exec(u.pathname);
+    return u.protocol === 'https:' && u.hostname === 'chat.whatsapp.com' && m ? 'https://chat.whatsapp.com/' + m[1] : '';
+  } catch { return ''; }
+}
