@@ -102,6 +102,8 @@ async function world(desk) {
     await press('msg-more', { scope: m7 }); check('chat: a message already made a task offers Reply only', (await loc('msg-task', m7).count()) === 0);
     await press('msg-reply', { scope: m7 }); check('chat: Reply puts the message above the composer', /Dilan/.test(await p.locator('bb-composer .rp').textContent().catch(() => '') || ''));
     await press('composer-reply-cancel'); check('chat: the reply can be called off', (await p.locator('bb-composer .rp').count()) === 0);
+    await press('msg-more', { scope: m7 }); const n1 = outside.length; await press('msg-whatsapp', { scope: m7 }); await settle(500);
+    check('chat: Send to WhatsApp opens WhatsApp with the words, or copies them and opens the group; nothing is sent', outside.length === n1 + 1 && /wa\.me\/\?text=|chat\.whatsapp\.com/.test(outside.slice(-1)[0] || ''), outside.slice(-1)[0]);
     await press('msg-more', { scope: m7 }); await press('msg-reply', { scope: m7 }); await type('#composer-text', 'Walk the chat'); await press('composer-send', { wait: 600 });
     let msgs = (await book()).msgs, last = msgs[msgs.length - 1];
     check('chat: Send adds the message as a reply, with one tick until the team sees it', last.text === 'Walk the chat' && last.reply === 'wm7' && last.seen === false && (await p.locator('[data-msg="' + last.id + '"] [aria-label="Sent"]').count()) === 1, last);

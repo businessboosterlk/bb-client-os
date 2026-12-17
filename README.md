@@ -92,6 +92,9 @@ cast in `casts/` is a public file, PIN and all.
 3. Add every person, each with their own code, printed once:
    `node scripts/people.mjs add <slug> client "Amara" "Owner"`, `... add <slug> bb "Tiana" "Social media manager"`.
    `people.mjs list | rotate | revoke` for the rest. A revoked person is signed out within a minute.
+4. The client's WhatsApp group, any time after: `node scripts/group.mjs set <slug> <invite link>` (or `clear <slug>`).
+   The link stays on the server. In the app, the WhatsApp button opens the group, and **To the group** on a chat message
+   copies the message and opens the group; the person pastes it and sends it themselves. Nothing is sent for them.
 
 ## Settings on the server (Railway)
 

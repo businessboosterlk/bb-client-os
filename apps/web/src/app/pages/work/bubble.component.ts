@@ -96,7 +96,7 @@ export interface BubbleCard {
         data-act="msg-more"
         (click)="toggle.emit()"
         [attr.aria-expanded]="open()"
-        aria-label="Reply or make a task"
+        aria-label="Reply, make a task or send to WhatsApp"
       >
         <bb-icon name="more" />
       </button>
@@ -111,6 +111,12 @@ export interface BubbleCard {
           <button type="button" class="btn soft sm" data-act="msg-task" (click)="task.emit(msg())">
             <bb-icon name="tasks" />
             Make a task
+          </button>
+        }
+        @if (canForward()) {
+          <button type="button" class="btn soft sm" data-act="msg-whatsapp" (click)="wa.emit(msg())" [attr.aria-label]="waGroup() ? 'Copy this message and open the WhatsApp group' : 'Send this message on WhatsApp'">
+            <bb-icon name="wa" />
+            <span>{{ waGroup() ? 'To the group' : 'WhatsApp' }}</span>
           </button>
         }
       </div>
@@ -312,6 +318,7 @@ export interface BubbleCard {
     }
     .acts {
       display: flex;
+      flex-wrap: wrap;   /* three actions (Reply, Make a task, To the group) do not fit one 320px row */
       gap: 8px;
       margin: 6px 0 2px;
     }
@@ -356,10 +363,15 @@ export class BubbleComponent {
   showName = input<boolean>(true);
   canTask = input<boolean>(false);
   open = input<boolean>(false);
+  /* the client's WhatsApp group is set: Send to WhatsApp copies the message and opens the group (chat.component) */
+  waGroup = input<boolean>(false);
+  /* a card the Hub wrote (a task made, a post approved) has nothing of a person's to pass on */
+  canForward = computed(() => { const m = this.msg(); return !m.event || m.event === 'comment' ? !!(m.text || m.photos?.length || m.voice || m.docs?.length) : false; });
 
   toggle = output<void>();
   reply = output<Msg>();
   task = output<Msg>();
+  wa = output<Msg>();
   openRef = output<MsgRef>();
   openPhoto = output<{ ids: string[]; index: number }>();
   quoteTap = output<string>();

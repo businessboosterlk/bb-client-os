@@ -3,7 +3,7 @@
    through /api/bb/people. The old two seat codes would never have opened the door, so none are minted. */
 import { isAdmin, deny } from '../../../../lib/auth.js';
 import { mode, supa } from '../../../../lib/store.js';
-import { hashCode, newCode, norm } from '../../../../lib/clients.js';
+import { hashCode, newCode, norm, groupLink } from '../../../../lib/clients.js';
 export const dynamic = 'force-dynamic';
 export async function POST(req){
   if (!isAdmin(req)) return deny('BB admin only', 403);
@@ -18,8 +18,9 @@ export async function POST(req){
   /* a WhatsApp group invite is a key: it lives only here, never in the public repo */
   const bb = { ...(b.cast.bb || {}) };
   if (b.group) {
-    if (!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/.test(b.group)) return Response.json({ error: 'group must be a chat.whatsapp.com invite link' }, { status: 400 });
-    bb.group = b.group;
+    const g = groupLink(b.group);
+    if (!g) return Response.json({ error: 'group must be a chat.whatsapp.com invite link' }, { status: 400 });
+    bb.group = g;
   } else if (existing?.config?.bb?.group) bb.group = existing.config.bb.group;
   const aliases = [...new Set([slug, ...(Array.isArray(b.aliases) ? b.aliases : []).map(norm)].filter(Boolean))];
   /* the door matches what a person types against every client's names: one name must open one client only
@@ -48,4 +49,25 @@ export async function GET(req){
     if (page.length < 1000) break;
   }
   return Response.json(data.map(c => ({ ...c, seats: (c.seats || []).map(s => ({ label: s.label, issued_at: s.issued_at, revoked: !!s.revoked })) })));
+}
+/* THE GROUP ONLY (16 Dec 2026), so BB's admin sets or clears a client's WhatsApp group without sending the whole settings
+   again: PATCH {slug, group} with an invite link, or group: null to take it away. The app's WhatsApp button and Send to
+   WhatsApp on a message both open it. Used by scripts/group.mjs. */
+export async function PATCH(req){
+  if (!isAdmin(req)) return deny('BB admin only', 403);
+  if (mode !== 'supabase') return Response.json({ error: 'Groups need supabase mode' }, { status: 400 });
+  const b = await req.json().catch(() => ({}));
+  const slug = norm(b.slug);
+  if (!/^[a-z0-9-]{2,40}$/.test(slug) || !('group' in b)) return Response.json({ error: 'slug and group (an invite link, or null) are required' }, { status: 400 });
+  const g = b.group === null ? '' : groupLink(b.group);
+  if (b.group !== null && !g) return Response.json({ error: 'group must be a chat.whatsapp.com invite link' }, { status: 400 });
+  const s = await supa();
+  const { data: c, error: readErr } = await s.from('os_clients').select('config').eq('slug', slug).maybeSingle();
+  if (readErr) return Response.json({ error: readErr.message }, { status: 500 });
+  if (!c) return Response.json({ error: 'No client called ' + slug }, { status: 404 });
+  const bb = { ...(c.config?.bb || {}) };
+  if (g) bb.group = g; else delete bb.group;
+  const { error } = await s.from('os_clients').update({ config: { ...(c.config || {}), bb }, updated_at: new Date().toISOString() }).eq('slug', slug);
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  return Response.json({ slug, group: !!g });
 }

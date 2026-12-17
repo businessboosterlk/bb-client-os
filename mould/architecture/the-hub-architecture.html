@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Hub Architecture</title>
+<meta name="claude:search" content="Architecture diagrams of The Hub, Business Booster's multi-tenant client workspace. Four figures: the whole system from people to database, the tenant wall a request passes, the three faces of one app (client, staff inbox, admin monitoring) and the live update path. Drawn in ink on warm paper with the two new sides marked in orange. A systems map, a reference page for the team.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* The Hub's own look: ink on warm paper, one typeface, hairlines. One accent, BB orange, for the two sides that do not exist yet.
+     Layout: a 72ch reading column for words, figures break out to 1120px and scroll sideways on a phone. */
+  :root{
+    --paper:#faf9f5; --ink:#161513; --muted:#6b6862; --line:#dedbd3; --soft:#f1efe8; --new:#c2410c; --new-soft:#fbe9df; --stop:#9f1239;
+    --display:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --paper:#262624; --ink:#ecebe6; --muted:#a39f96; --line:#3d3c38; --soft:#2f2e2b; --new:#fb923c; --new-soft:#3b2a1f; --stop:#fb7185; color-scheme:dark; } }
+  :root[data-theme="dark"]{ --paper:#262624; --ink:#ecebe6; --muted:#a39f96; --line:#3d3c38; --soft:#2f2e2b; --new:#fb923c; --new-soft:#3b2a1f; --stop:#fb7185; color-scheme:dark; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%}
+  main{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+  header{max-width:72ch;margin-bottom:40px}
+  h1{font-family:var(--display);font-size:clamp(28px,4vw,40px);font-weight:700;letter-spacing:-0.02em;line-height:1.1;margin:0 0 12px;text-wrap:balance}
+  .kicker{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 14px}
+  header p{margin:0 0 10px;color:var(--muted);max-width:65ch}
+  h2{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-0.01em;margin:56px 0 6px;text-wrap:balance}
+  .claim{margin:0 0 18px;color:var(--muted);max-width:72ch}
+  figure{margin:0;border:1px solid var(--line);border-radius:10px;background:var(--paper);overflow:hidden}
+  .scroll{overflow-x:auto;padding:16px}
+  figure svg{display:block;width:1120px;max-width:none;height:auto;color:var(--ink);font-family:var(--body)}
+  @media (min-width:1180px){ figure svg{width:100%;max-width:100%} }
+  figcaption{border-top:1px solid var(--line);padding:12px 16px;font-size:14px;color:var(--muted)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px 22px;margin:14px 0 0;padding:0;list-style:none;font-size:13px;color:var(--muted)}
+  .legend li{display:flex;align-items:center;gap:8px}
+  .sw{width:22px;height:12px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper)}
+  .sw.new{border-color:var(--new);background:var(--new-soft)}
+  .sw.soft{background:var(--soft)}
+  .sw.dash{border-style:dashed}
+  .sw.stop{border-color:var(--stop)}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:18px 0 0}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  td code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:var(--soft);padding:1px 5px;border-radius:4px}
+  .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .tag.new{border-color:var(--new);color:var(--new);background:var(--new-soft)}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px 40px;margin-top:8px}
+  .grid2 h3{font-size:15px;font-weight:600;margin:14px 0 4px}
+  .grid2 p{margin:0 0 8px;font-size:14.5px;color:var(--muted)}
+  footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+  a{color:inherit}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--new);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="kicker">Business Booster · The Hub · 9 December 2026</p>
+  <h1>The Hub, how the whole thing fits together</h1>
+  <p>One app, one server, one database. Every client is a tenant named by a slug, and that slug is checked at four places on every request. The two sides drawn in orange do not exist yet: the staff inbox that opens any client's Hub, and the admin board that watches all of them.</p>
+  <ul class="legend" aria-label="Legend">
+    <li><span class="sw"></span> exists today</li>
+    <li><span class="sw new"></span> new: the staff and admin sides</li>
+    <li><span class="sw soft"></span> a store or a boundary</li>
+    <li><span class="sw dash"></span> told, never polled</li>
+    <li><span class="sw stop"></span> refused</li>
+  </ul>
+</header>
+
+<h2>1. The whole system</h2>
+<p class="claim">Three kinds of people open one Angular build. The build shows a different face to each, but every face talks to the same server with the same kind of token, and the server is the only thing that ever touches the data.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1120 640" role="img" aria-label="People on the left, one app in the middle, the Hub API beside it, and the data stores on the right: Railway Postgres, a media volume and a read only Supabase. Arrows carry the business name and code, the signed token, SQL scoped by client, signed file links and the live stream.">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    <marker id="a1n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--new)"/></marker>
+  </defs>
+  <g font-size="12" fill="currentColor">
+    <text x="130" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11">PEOPLE</text>
+    <text x="470" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11">ONE APP · ANGULAR 19 · ONE BUILD</text>
+    <text x="790" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11">THE HUB API · NEXT 15 · RAILWAY</text>
+    <text x="1030" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11">DATA</text>
+
+    <rect x="30" y="56" width="200" height="104" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="130" y="82" text-anchor="middle" font-weight="600" font-size="13">Client people</text>
+    <text x="130" y="102" text-anchor="middle" fill="var(--muted)">Owner, Sales, front desk</text>
+    <text x="130" y="120" text-anchor="middle" fill="var(--muted)">one business each</text>
+    <text x="130" y="140" text-anchor="middle" fill="var(--muted)">× every client (20 today)</text>
+
+    <rect x="30" y="238" width="200" height="104" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="130" y="264" text-anchor="middle" font-weight="600" font-size="13">BB staff</text>
+    <text x="130" y="284" text-anchor="middle" fill="var(--muted)">SMM, design, video</text>
+    <text x="130" y="302" text-anchor="middle" fill="var(--muted)">many businesses each</text>
+    <text x="130" y="322" text-anchor="middle" fill="var(--muted)">side = bb</text>
+
+    <rect x="30" y="420" width="200" height="104" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="130" y="446" text-anchor="middle" font-weight="600" font-size="13">BB admin</text>
+    <text x="130" y="466" text-anchor="middle" fill="var(--muted)">Thulaib, Shiara</text>
+    <text x="130" y="484" text-anchor="middle" fill="var(--muted)">every business, every seat</text>
+    <text x="130" y="504" text-anchor="middle" fill="var(--muted)">role th / sh</text>
+
+    <rect x="320" y="44" width="300" height="540" rx="12" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="470" y="68" text-anchor="middle" fill="var(--muted)" font-size="11">the same files, served from the API's public folder</text>
+
+    <rect x="340" y="84" width="260" height="130" rx="8" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="356" y="106" font-weight="600" font-size="13">Client face</text>
+    <text x="356" y="126" fill="var(--muted)">door: business name + code</text>
+    <text x="356" y="144" fill="var(--muted)">ONE Hub, six screens:</text>
+    <text x="356" y="162">Chat · Today · Posts · Tasks</text>
+    <text x="356" y="180">Sales · Library</text>
+    <text x="356" y="200" fill="var(--muted)">installed on the phone, works offline</text>
+
+    <rect x="340" y="246" width="260" height="130" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="356" y="268" font-weight="600" font-size="13">Staff face</text>
+    <text x="520" y="268" font-size="10" font-weight="700" fill="var(--new)" letter-spacing="1">NEW</text>
+    <text x="356" y="288" fill="var(--muted)">door: BB sign in</text>
+    <text x="356" y="306" fill="var(--muted)">a LIST of every client's Hub, like</text>
+    <text x="356" y="324" fill="var(--muted)">WhatsApp's first screen, then tap one:</text>
+    <text x="356" y="344">that Hub, same screens, side = bb</text>
+    <text x="356" y="362" fill="var(--muted)">one token per Hub opened</text>
+
+    <rect x="340" y="408" width="260" height="150" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="356" y="430" font-weight="600" font-size="13">Admin face</text>
+    <text x="520" y="430" font-size="10" font-weight="700" fill="var(--new)" letter-spacing="1">NEW</text>
+    <text x="356" y="450" fill="var(--muted)">door: BB sign in, role th or sh</text>
+    <text x="356" y="468">every client on one board:</text>
+    <text x="356" y="486" fill="var(--muted)">visits · messages · waiting posts</text>
+    <text x="356" y="504" fill="var(--muted)">overdue For us · door locks · storage</text>
+    <text x="356" y="522" fill="var(--muted)">people and codes · onboarding</text>
+    <text x="356" y="540" fill="var(--muted)">health of API, database, volume, streams</text>
+
+    <rect x="680" y="44" width="220" height="540" rx="12" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="790" y="68" text-anchor="middle" fill="var(--muted)" font-size="11">one process, one Railway service</text>
+
+    <rect x="696" y="84" width="188" height="72" rx="8" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="790" y="106" text-anchor="middle" font-weight="600" font-size="13">The door</text>
+    <text x="790" y="124" text-anchor="middle" fill="var(--muted)">/api/login · /api/bb/staff/token</text>
+    <text x="790" y="142" text-anchor="middle" fill="var(--muted)">scrypt code, lock after 8 wrong</text>
+
+    <rect x="696" y="172" width="188" height="86" rx="8" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="790" y="194" text-anchor="middle" font-weight="600" font-size="13">The token</text>
+    <text x="790" y="212" text-anchor="middle" fill="var(--muted)">signed, ten days, never stored</text>
+    <text x="790" y="230" text-anchor="middle">slug · person · role · side</text>
+    <text x="790" y="248" text-anchor="middle" fill="var(--muted)">checked on every request</text>
+
+    <rect x="696" y="274" width="188" height="118" rx="8" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="790" y="296" text-anchor="middle" font-weight="600" font-size="13">The routes</text>
+    <text x="790" y="316" text-anchor="middle">/api/&lt;slug&gt;/work/…</text>
+    <text x="790" y="334" text-anchor="middle" fill="var(--muted)">msgs · tasks · posts · files · seen</text>
+    <text x="790" y="352" text-anchor="middle">/api/&lt;slug&gt;/&lt;table&gt;</text>
+    <text x="790" y="370" text-anchor="middle" fill="var(--muted)">the sales book, paged</text>
+    <text x="790" y="386" text-anchor="middle" fill="var(--muted)">/api/&lt;slug&gt;/cast · /seen</text>
+
+    <rect x="696" y="408" width="188" height="72" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="790" y="430" text-anchor="middle" font-weight="600" font-size="13">BB's routes</text>
+    <text x="790" y="448" text-anchor="middle">/api/bb/staff/inbox</text>
+    <text x="790" y="466" text-anchor="middle">/api/bb/admin/…</text>
+
+    <rect x="696" y="496" width="188" height="72" rx="8" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="790" y="518" text-anchor="middle" font-weight="600" font-size="13">The stream</text>
+    <text x="790" y="536" text-anchor="middle" fill="var(--muted)">one per signed in device</text>
+    <text x="790" y="554" text-anchor="middle" fill="var(--muted)">carries kind + id, never words</text>
+
+    <rect x="950" y="56" width="160" height="196" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="1030" y="80" text-anchor="middle" font-weight="600" font-size="13">Railway Postgres</text>
+    <text x="1030" y="100" text-anchor="middle" fill="var(--muted)">every row carries client</text>
+    <text x="1030" y="122" text-anchor="middle">os_clients · os_people</text>
+    <text x="1030" y="140" text-anchor="middle">os_messages · os_work_tasks</text>
+    <text x="1030" y="158" text-anchor="middle">os_posts · os_post_versions</text>
+    <text x="1030" y="176" text-anchor="middle">os_approvals · os_files</text>
+    <text x="1030" y="194" text-anchor="middle">os_records (the sales book)</text>
+    <text x="1030" y="212" text-anchor="middle">os_audit · os_door_tries</text>
+    <text x="1030" y="236" text-anchor="middle" fill="var(--muted)" font-size="11">role hub_api · no public port</text>
+
+    <rect x="950" y="276" width="160" height="96" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="1030" y="300" text-anchor="middle" font-weight="600" font-size="13">Volume /data/media</text>
+    <text x="1030" y="320" text-anchor="middle" fill="var(--muted)">photos · voice notes · artwork</text>
+    <text x="1030" y="338" text-anchor="middle">&lt;slug&gt;/&lt;yyyy-mm&gt;/&lt;uuid&gt;</text>
+    <text x="1030" y="358" text-anchor="middle" fill="var(--muted)">served only on a signed link</text>
+
+    <rect x="950" y="396" width="160" height="150" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="1030" y="420" text-anchor="middle" font-weight="600" font-size="13">Supabase, BB systems</text>
+    <text x="1030" y="438" text-anchor="middle" fill="var(--muted)">read only, public key</text>
+    <text x="1030" y="462" text-anchor="middle">team sign in (auth)</text>
+    <text x="1030" y="480" text-anchor="middle">team_members</text>
+    <text x="1030" y="498" text-anchor="middle">bb_library_items</text>
+    <text x="1030" y="522" text-anchor="middle" fill="var(--muted)" font-size="11">the Command Centre's own</text>
+    <text x="1030" y="536" text-anchor="middle" fill="var(--muted)" font-size="11">database, never written</text>
+
+    <rect x="950" y="568" width="160" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="1030" y="590" text-anchor="middle" fill="var(--muted)">GitHub Pages demo</text>
+    <text x="1030" y="608" text-anchor="middle" fill="var(--muted)" font-size="11">local mode, PIN 1111, no server</text>
+
+    <line x1="230" y1="108" x2="338" y2="130" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+    <text x="246" y="100" fill="var(--muted)" font-size="11">business + code</text>
+    <line x1="230" y1="290" x2="338" y2="300" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a1n)"/>
+    <text x="252" y="282" fill="var(--muted)" font-size="11">BB sign in</text>
+    <line x1="230" y1="472" x2="338" y2="470" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a1n)"/>
+    <text x="252" y="463" fill="var(--muted)" font-size="11">BB sign in</text>
+
+    <line x1="600" y1="150" x2="694" y2="150" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+    <text x="647" y="142" text-anchor="middle" fill="var(--muted)" font-size="11">Bearer token</text>
+    <line x1="600" y1="312" x2="694" y2="312" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a1n)"/>
+    <text x="647" y="304" text-anchor="middle" fill="var(--muted)" font-size="11">one token per Hub</text>
+    <line x1="600" y1="480" x2="694" y2="480" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a1n)"/>
+    <text x="647" y="472" text-anchor="middle" fill="var(--muted)" font-size="11">admin token</text>
+    <line x1="694" y1="536" x2="600" y2="536" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a1)"/>
+    <text x="647" y="552" text-anchor="middle" fill="var(--muted)" font-size="11">stream: kind + id</text>
+
+    <line x1="900" y1="150" x2="948" y2="150" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+    <text x="924" y="140" text-anchor="middle" fill="var(--muted)" font-size="10">SQL,</text>
+    <text x="924" y="168" text-anchor="middle" fill="var(--muted)" font-size="10">client = $1</text>
+    <line x1="900" y1="324" x2="948" y2="324" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+    <text x="924" y="314" text-anchor="middle" fill="var(--muted)" font-size="10">bytes</text>
+    <line x1="900" y1="470" x2="948" y2="470" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a1)"/>
+    <text x="924" y="460" text-anchor="middle" fill="var(--muted)" font-size="10">reads</text>
+  </g>
+</svg>
+</div>
+<figcaption>Every face is the same build. What differs is the door a person comes through and how many Hubs their token may open: a client one, a staff member any they are assigned, an admin all of them.</figcaption>
+</figure>
+
+<h2>2. The tenant wall, four gates on every request</h2>
+<p class="claim">Multi-tenancy is not a setting. It is the same check repeated at four places, so a slip in one is caught by the next. The slug in the address is never trusted; the one in the signed token is.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1120 300" role="img" aria-label="A request from Cinnamon's phone passes four gates in a row: the route compares the token's slug with the address, every SQL statement names the client, the database's composite keys refuse a link to another client's row, and a file is served only when its row's client matches the token. Below, a request that names another client's slug is refused at the first gate.">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    <marker id="a2s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--stop)"/></marker>
+  </defs>
+  <g font-size="12" fill="currentColor">
+    <rect x="20" y="60" width="170" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="105" y="86" text-anchor="middle" font-weight="600" font-size="13">Cinnamon's phone</text>
+    <text x="105" y="106" text-anchor="middle" fill="var(--muted)">token: slug = cinnamon</text>
+    <text x="105" y="124" text-anchor="middle" fill="var(--muted)">GET /api/cinnamon/work</text>
+
+    <rect x="240" y="48" width="170" height="114" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="325" y="70" text-anchor="middle" font-size="10" font-weight="700" letter-spacing="1" fill="var(--muted)">GATE 1 · THE ROUTE</text>
+    <text x="325" y="94" text-anchor="middle">token.slug = url slug?</text>
+    <text x="325" y="114" text-anchor="middle" fill="var(--muted)">lib/auth.js session()</text>
+    <text x="325" y="132" text-anchor="middle" fill="var(--muted)">body never names a client</text>
+
+    <rect x="460" y="48" width="170" height="114" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="545" y="70" text-anchor="middle" font-size="10" font-weight="700" letter-spacing="1" fill="var(--muted)">GATE 2 · EVERY QUERY</text>
+    <text x="545" y="94" text-anchor="middle">where client = $1</text>
+    <text x="545" y="114" text-anchor="middle" fill="var(--muted)">by id: client and id</text>
+    <text x="545" y="132" text-anchor="middle" fill="var(--muted)">every list read has a limit</text>
+
+    <rect x="680" y="48" width="170" height="114" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="765" y="70" text-anchor="middle" font-size="10" font-weight="700" letter-spacing="1" fill="var(--muted)">GATE 3 · THE DATABASE</text>
+    <text x="765" y="94" text-anchor="middle">unique (client, id)</text>
+    <text x="765" y="114" text-anchor="middle" fill="var(--muted)">every link is (client, x_id)</text>
+    <text x="765" y="132" text-anchor="middle" fill="var(--muted)">triggers guard arrays and refs</text>
+
+    <rect x="900" y="48" width="200" height="114" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="1000" y="70" text-anchor="middle" font-size="10" font-weight="700" letter-spacing="1" fill="var(--muted)">GATE 4 · THE FILE</text>
+    <text x="1000" y="94" text-anchor="middle">row.client = token.slug?</text>
+    <text x="1000" y="114" text-anchor="middle" fill="var(--muted)">then a link signed for 1 hour</text>
+    <text x="1000" y="132" text-anchor="middle" fill="var(--muted)">path from the row, never the URL</text>
+
+    <line x1="190" y1="105" x2="238" y2="105" stroke="currentColor" stroke-width="1.5" marker-end="url(#a2)"/>
+    <line x1="410" y1="105" x2="458" y2="105" stroke="currentColor" stroke-width="1.5" marker-end="url(#a2)"/>
+    <line x1="630" y1="105" x2="678" y2="105" stroke="currentColor" stroke-width="1.5" marker-end="url(#a2)"/>
+    <line x1="850" y1="105" x2="898" y2="105" stroke="currentColor" stroke-width="1.5" marker-end="url(#a2)"/>
+    <text x="1000" y="186" text-anchor="middle" fill="var(--muted)" font-size="11">Cinnamon's rows and files, nothing else</text>
+
+    <rect x="20" y="210" width="170" height="70" rx="8" fill="none" stroke="var(--stop)" stroke-width="1.5"/>
+    <text x="105" y="236" text-anchor="middle" font-weight="600" font-size="13" fill="var(--stop)">same phone, same token</text>
+    <text x="105" y="256" text-anchor="middle" fill="var(--muted)">GET /api/waverley/work</text>
+    <line x1="190" y1="245" x2="300" y2="245" stroke="var(--stop)" stroke-width="1.5" marker-end="url(#a2s)"/>
+    <line x1="325" y1="162" x2="325" y2="222" stroke="var(--stop)" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="314" y="252" fill="var(--stop)" font-weight="700" font-size="16">✕</text>
+    <text x="340" y="250" fill="var(--muted)" font-size="11">401, the same answer a stranger gets</text>
+    <text x="340" y="268" fill="var(--muted)" font-size="11">a wrong slug in a BODY is never read: the slug comes from the token</text>
+  </g>
+</svg>
+</div>
+<figcaption>The same four gates hold for a staff token and an admin token. A staff token is minted for one Hub at a time, so opening a second client means a second token, not a wider one.</figcaption>
+</figure>
+
+<h2>3. Three faces of one app</h2>
+<p class="claim">The client sees one Hub. A staff member sees a list of Hubs and steps into one. An admin sees all of them at once. The screens inside a Hub are the same for the client and the staff member; only the side of the conversation changes.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1120 600" role="img" aria-label="Three columns. Client: the door, then one Hub with Chat, Today, Posts, Tasks, Sales and Library. Staff, new: the BB door, then a list of every client's Hub with the last line and a count of what needs the team, then the chosen Hub with the same screens on the team's side and a back arrow to the list. Admin, new: the BB door, then a board of every client with tiles for visits, waiting posts, overdue tasks for the team, locked doors and open streams, then people and codes and onboarding.">
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    <marker id="a3n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--new)"/></marker>
+  </defs>
+  <g font-size="12" fill="currentColor">
+    <text x="180" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11">CLIENT · ONE HUB</text>
+    <rect x="80" y="48" width="200" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="180" y="72" text-anchor="middle" font-weight="600">The door</text>
+    <text x="180" y="90" text-anchor="middle" fill="var(--muted)">cinnamon.lk · CIN-7K2P-M4QX</text>
+    <line x1="180" y1="104" x2="180" y2="140" stroke="currentColor" stroke-width="1.5" marker-end="url(#a3)"/>
+    <rect x="70" y="142" width="220" height="400" rx="22" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <rect x="86" y="160" width="188" height="36" rx="6" fill="var(--soft)"/>
+    <text x="96" y="183" font-weight="600">Cinnamon &amp; Co</text>
+    <text x="264" y="183" text-anchor="end" fill="var(--muted)" font-size="10">Amara · Owner</text>
+    <g fill="var(--muted)">
+      <rect x="86" y="206" width="188" height="56" rx="6" fill="none" stroke="var(--line)"/>
+      <text x="96" y="226" fill="currentColor">Needs your hand</text>
+      <text x="96" y="246">2 posts waiting · 1 task for you</text>
+      <rect x="86" y="272" width="120" height="30" rx="10" fill="var(--soft)"/><text x="96" y="291" font-size="11">Shoot list ready?</text>
+      <rect x="154" y="310" width="120" height="30" rx="10" fill="currentColor" opacity=".12"/><text x="164" y="329" font-size="11">Friday noon works</text>
+      <rect x="86" y="348" width="140" height="30" rx="10" fill="var(--soft)"/><text x="96" y="367" font-size="11">▶ voice note · 0:42</text>
+      <rect x="86" y="398" width="188" height="36" rx="18" fill="none" stroke="var(--line)"/><text x="100" y="421" font-size="11">Write to Business Booster…</text>
+    </g>
+    <rect x="86" y="452" width="188" height="72" rx="8" fill="var(--soft)"/>
+    <text x="180" y="470" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700" letter-spacing="1">THE BAR, SIX PLACES</text>
+    <text x="180" y="492" text-anchor="middle">Chat · Today · Posts</text>
+    <text x="180" y="510" text-anchor="middle">Tasks · Sales · Library</text>
+    <text x="180" y="570" text-anchor="middle" fill="var(--muted)" font-size="11">exists · side = client</text>
+
+    <text x="560" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11" fill="var(--new)">STAFF · A LIST, THEN ONE HUB</text>
+    <rect x="460" y="48" width="200" height="56" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="560" y="72" text-anchor="middle" font-weight="600">The team's door</text>
+    <text x="560" y="90" text-anchor="middle" fill="var(--muted)">BB sign in · Nirvana · SMM</text>
+    <line x1="560" y1="104" x2="560" y2="140" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a3n)"/>
+    <rect x="340" y="142" width="200" height="400" rx="22" fill="var(--paper)" stroke="var(--new)" stroke-width="1.5"/>
+    <rect x="354" y="160" width="172" height="36" rx="6" fill="var(--new-soft)"/>
+    <text x="364" y="183" font-weight="600">Your Hubs</text>
+    <text x="516" y="183" text-anchor="end" fill="var(--muted)" font-size="10">12 clients</text>
+    <g>
+      <circle cx="372" cy="222" r="12" fill="var(--soft)"/><text x="394" y="218" font-weight="600" font-size="11">Cinnamon &amp; Co</text><text x="394" y="233" fill="var(--muted)" font-size="10">Amara: Friday noon works</text>
+      <circle cx="514" cy="222" r="9" fill="var(--new)"/><text x="514" y="226" text-anchor="middle" fill="var(--paper)" font-size="10" font-weight="700">3</text>
+      <line x1="354" y1="244" x2="526" y2="244" stroke="var(--line)"/>
+      <circle cx="372" cy="266" r="12" fill="var(--soft)"/><text x="394" y="262" font-weight="600" font-size="11">Waverley Hotel</text><text x="394" y="277" fill="var(--muted)" font-size="10">You: artwork v2 is up</text>
+      <circle cx="514" cy="266" r="9" fill="var(--new)"/><text x="514" y="270" text-anchor="middle" fill="var(--paper)" font-size="10" font-weight="700">1</text>
+      <line x1="354" y1="288" x2="526" y2="288" stroke="var(--line)"/>
+      <circle cx="372" cy="310" r="12" fill="var(--soft)"/><text x="394" y="306" font-weight="600" font-size="11">Clove Beach</text><text x="394" y="321" fill="var(--muted)" font-size="10">▶ voice note · 0:18</text>
+      <line x1="354" y1="332" x2="526" y2="332" stroke="var(--line)"/>
+      <circle cx="372" cy="354" r="12" fill="var(--soft)"/><text x="394" y="350" font-weight="600" font-size="11">Lumen Dental</text><text x="394" y="365" fill="var(--muted)" font-size="10">Approved: Monday reel</text>
+      <line x1="354" y1="376" x2="526" y2="376" stroke="var(--line)"/>
+      <text x="440" y="400" text-anchor="middle" fill="var(--muted)" font-size="10">… 8 more, quiet ones last</text>
+    </g>
+    <rect x="354" y="452" width="172" height="72" rx="8" fill="var(--new-soft)"/>
+    <text x="440" y="470" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700" letter-spacing="1">ORDERED BY</text>
+    <text x="440" y="492" text-anchor="middle" font-size="11">needs the team first,</text>
+    <text x="440" y="510" text-anchor="middle" font-size="11">then the newest message</text>
+    <line x1="540" y1="222" x2="598" y2="222" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a3n)"/>
+    <text x="569" y="212" text-anchor="middle" fill="var(--muted)" font-size="10">tap</text>
+    <rect x="600" y="142" width="200" height="400" rx="22" fill="var(--paper)" stroke="var(--new)" stroke-width="1.5"/>
+    <rect x="614" y="160" width="172" height="36" rx="6" fill="var(--soft)"/>
+    <text x="622" y="183" font-weight="600">‹</text>
+    <text x="636" y="183" font-weight="600" font-size="11">Cinnamon &amp; Co</text>
+    <text x="778" y="183" text-anchor="end" fill="var(--muted)" font-size="9">Nirvana · SMM</text>
+    <g fill="var(--muted)">
+      <rect x="614" y="206" width="172" height="56" rx="6" fill="none" stroke="var(--line)"/>
+      <text x="624" y="226" fill="currentColor">Needs the team</text>
+      <text x="624" y="246">1 request asked · 1 task late</text>
+      <rect x="666" y="272" width="120" height="30" rx="10" fill="currentColor" opacity=".12"/><text x="676" y="291" font-size="11">Shoot list ready?</text>
+      <rect x="614" y="310" width="120" height="30" rx="10" fill="var(--soft)"/><text x="624" y="329" font-size="11">Friday noon works</text>
+      <text x="614" y="360" font-size="10">▸ tap a bubble: Make a task For you</text>
+      <rect x="614" y="398" width="172" height="36" rx="18" fill="none" stroke="var(--line)"/><text x="628" y="421" font-size="11">Write to Cinnamon…</text>
+    </g>
+    <rect x="614" y="452" width="172" height="72" rx="8" fill="var(--soft)"/>
+    <text x="700" y="470" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700" letter-spacing="1">THE SAME BAR</text>
+    <text x="700" y="492" text-anchor="middle" font-size="11">Chat · Posts · Tasks</text>
+    <text x="700" y="510" text-anchor="middle" font-size="11">Sales · Library (as they see it)</text>
+    <text x="570" y="570" text-anchor="middle" fill="var(--new)" font-size="11">new · side = bb · the team is on the left of the chat</text>
+
+    <text x="960" y="28" text-anchor="middle" font-weight="600" letter-spacing="1.2" font-size="11" fill="var(--new)">ADMIN · ALL HUBS</text>
+    <rect x="860" y="48" width="200" height="56" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="960" y="72" text-anchor="middle" font-weight="600">The team's door</text>
+    <text x="960" y="90" text-anchor="middle" fill="var(--muted)">BB sign in · role th or sh</text>
+    <line x1="960" y1="104" x2="960" y2="140" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a3n)"/>
+    <rect x="850" y="142" width="250" height="400" rx="12" fill="var(--paper)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="866" y="170" font-weight="600" font-size="13">Every Hub, today</text>
+    <g font-size="10" fill="var(--muted)">
+      <rect x="866" y="184" width="70" height="46" rx="6" fill="var(--soft)"/><text x="872" y="200" font-size="16" fill="currentColor" font-weight="700">20</text><text x="872" y="222">clients live</text>
+      <rect x="944" y="184" width="70" height="46" rx="6" fill="var(--soft)"/><text x="950" y="200" font-size="16" fill="currentColor" font-weight="700">7</text><text x="950" y="222">posts waiting</text>
+      <rect x="1022" y="184" width="64" height="46" rx="6" fill="var(--soft)"/><text x="1028" y="200" font-size="16" fill="var(--stop)" font-weight="700">3</text><text x="1028" y="222">For us, late</text>
+      <rect x="866" y="238" width="70" height="46" rx="6" fill="var(--soft)"/><text x="872" y="254" font-size="16" fill="currentColor" font-weight="700">41</text><text x="872" y="276">streams open</text>
+      <rect x="944" y="238" width="70" height="46" rx="6" fill="var(--soft)"/><text x="950" y="254" font-size="16" fill="currentColor" font-weight="700">1</text><text x="950" y="276">door locked</text>
+      <rect x="1022" y="238" width="64" height="46" rx="6" fill="var(--soft)"/><text x="1028" y="254" font-size="16" fill="currentColor" font-weight="700">2.1 GB</text><text x="1028" y="276">media</text>
+    </g>
+    <text x="866" y="310" font-weight="600" font-size="11">Per client</text>
+    <g font-size="10" fill="var(--muted)">
+      <text x="866" y="328" fill="currentColor">Cinnamon</text><text x="940" y="328">opened today · 2 waiting</text><text x="1084" y="328" text-anchor="end" fill="var(--new)">●</text>
+      <text x="866" y="346" fill="currentColor">Waverley</text><text x="940" y="346">quiet 6 days · 1 late For us</text><text x="1084" y="346" text-anchor="end" fill="var(--stop)">●</text>
+      <text x="866" y="364" fill="currentColor">Clove Beach</text><text x="940" y="364">opened Mon · all clear</text>
+      <text x="866" y="382" fill="currentColor">Lumen Dental</text><text x="940" y="382">never opened · 0 people</text><text x="1084" y="382" text-anchor="end" fill="var(--stop)">●</text>
+    </g>
+    <rect x="866" y="400" width="220" height="56" rx="8" fill="var(--new-soft)"/>
+    <text x="876" y="418" font-weight="600" font-size="11">People and codes</text>
+    <text x="876" y="434" fill="var(--muted)" font-size="10">add a person · rotate · revoke</text>
+    <text x="876" y="448" fill="var(--muted)" font-size="10">onboard a client from its cast</text>
+    <rect x="866" y="464" width="220" height="60" rx="8" fill="var(--soft)"/>
+    <text x="876" y="482" font-weight="600" font-size="11">Health</text>
+    <text x="876" y="498" fill="var(--muted)" font-size="10">API up · Postgres 4 ms · volume 0.2% used</text>
+    <text x="876" y="512" fill="var(--muted)" font-size="10">last backup 03:00 · last deploy 2026-12-09</text>
+    <text x="975" y="570" text-anchor="middle" fill="var(--new)" font-size="11">new · reads all, writes people and clients only</text>
+  </g>
+</svg>
+</div>
+<figcaption>The staff list is the WhatsApp first screen: every client's Hub as a row with its last line and a count of what needs the team, those first. Tapping a row opens that client's Hub with the same screens the client has. The admin board reads across every client and never joins a conversation.</figcaption>
+</figure>
+
+<h2>4. Told, never polled</h2>
+<p class="claim">One write reaches every open device of that client through the server's own stream. The nudge carries only what changed and its id; each device then reads that one row through its own token, so the wall holds for live updates too.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1120 300" role="img" aria-label="A staff member on a laptop posts a message to Cinnamon's Hub. The API writes the row, then pokes every stream for the slug cinnamon: the owner's phone, a second staff laptop and the admin board. Each reads the one new row back through the API with its own token. Waverley's devices, on another slug, hear nothing.">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    <marker id="a4n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--new)"/></marker>
+  </defs>
+  <g font-size="12" fill="currentColor">
+    <rect x="20" y="100" width="190" height="80" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="115" y="126" text-anchor="middle" font-weight="600" font-size="13">Nirvana, laptop</text>
+    <text x="115" y="146" text-anchor="middle" fill="var(--muted)">in Cinnamon's Hub, side bb</text>
+    <text x="115" y="164" text-anchor="middle" fill="var(--muted)">POST …/cinnamon/work/msgs</text>
+
+    <line x1="210" y1="140" x2="298" y2="140" stroke="var(--new)" stroke-width="1.5" marker-end="url(#a4n)"/>
+    <text x="254" y="132" text-anchor="middle" fill="var(--muted)" font-size="10">1 · write</text>
+
+    <rect x="300" y="60" width="240" height="160" rx="12" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="420" y="86" text-anchor="middle" font-weight="600" font-size="13">The Hub API</text>
+    <text x="420" y="108" text-anchor="middle" fill="var(--muted)">2 · insert os_messages, client = cinnamon</text>
+    <text x="420" y="126" text-anchor="middle" fill="var(--muted)">3 · poke('cinnamon', 'msg', id)</text>
+    <rect x="320" y="142" width="200" height="60" rx="8" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+    <text x="420" y="164" text-anchor="middle" font-weight="600">streams, by slug</text>
+    <text x="420" y="182" text-anchor="middle" fill="var(--muted)" font-size="11">cinnamon: 3 open · waverley: 2 open</text>
+
+    <line x1="540" y1="110" x2="698" y2="76" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a4)"/>
+    <line x1="540" y1="140" x2="698" y2="140" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a4)"/>
+    <line x1="540" y1="170" x2="698" y2="204" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a4)"/>
+    <text x="620" y="128" text-anchor="middle" fill="var(--muted)" font-size="10">4 · {kind: msg, id}</text>
+
+    <rect x="700" y="52" width="190" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="795" y="72" text-anchor="middle" font-weight="600">Amara's phone</text>
+    <text x="795" y="90" text-anchor="middle" fill="var(--muted)" font-size="11">client side, Cinnamon</text>
+    <rect x="700" y="116" width="190" height="48" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="795" y="136" text-anchor="middle" font-weight="600">Rukshan's laptop</text>
+    <text x="795" y="154" text-anchor="middle" fill="var(--muted)" font-size="11">bb side, in Cinnamon's Hub</text>
+    <rect x="700" y="180" width="190" height="48" rx="8" fill="var(--new-soft)" stroke="var(--new)" stroke-width="1.5"/>
+    <text x="795" y="200" text-anchor="middle" font-weight="600">Admin board</text>
+    <text x="795" y="218" text-anchor="middle" fill="var(--muted)" font-size="11">counts move, no words shown</text>
+
+    <path d="M890 76 C 960 76, 960 40, 420 40 C 380 40, 360 50, 345 60" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+    <text x="700" y="34" text-anchor="middle" fill="var(--muted)" font-size="10">5 · GET …/work/one?kind=msg&amp;id=…  with its OWN token</text>
+
+    <rect x="920" y="100" width="180" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="1010" y="126" text-anchor="middle" fill="var(--muted)">Waverley's devices</text>
+    <text x="1010" y="146" text-anchor="middle" fill="var(--muted)" font-size="11">another slug</text>
+    <text x="1010" y="164" text-anchor="middle" fill="var(--muted)" font-size="11">hear nothing</text>
+
+    <text x="420" y="262" text-anchor="middle" fill="var(--muted)" font-size="11">No device ever asks on a timer. When a phone wakes or the connection returns, it reads the book once and reopens its stream.</text>
+  </g>
+</svg>
+</div>
+<figcaption>The admin board is one more listener per slug, so "full monitoring" costs the server one stream and no new query path: it hears the same nudges the phones hear, and reads counts rather than words.</figcaption>
+</figure>
+
+<h2>What exists and what is new</h2>
+<p class="claim">The client face and every route under it are built and tested. The two new faces reuse the door, the token and the store; what they add is a few aggregate routes and two screens.</p>
+<table>
+  <thead><tr><th>Piece</th><th>Where</th><th>State</th></tr></thead>
+  <tbody>
+    <tr><td>Client door, token, six screens, sales book, library, chat, tasks, posts, files, live ear</td><td><code>apps/web</code>, <code>apps/api</code></td><td><span class="tag">exists</span></td></tr>
+    <tr><td>Team door: BB sign in checked, a Hub token for one client on side bb</td><td><code>lib/staff.js</code>, <code>/api/bb/staff/token</code></td><td><span class="tag">exists</span></td></tr>
+    <tr><td>List of clients that have a Hub</td><td><code>/api/bb/staff/hubs</code></td><td><span class="tag">exists</span></td></tr>
+    <tr><td>People and codes, onboarding, visit events, by admin secret</td><td><code>/api/bb/people</code>, <code>/api/bb/clients</code>, <code>/api/bb/events</code></td><td><span class="tag">exists</span>, scripts only</td></tr>
+    <tr><td>Staff inbox: per Hub the last line, unseen client messages, what needs the team, ordered</td><td><code>/api/bb/staff/inbox</code></td><td><span class="tag new">new</span></td></tr>
+    <tr><td>Staff face: the Hubs list screen, a Hub opened from it, back to the list, the token swapped per Hub</td><td><code>apps/web</code> shell and a new page</td><td><span class="tag new">new</span></td></tr>
+    <tr><td>Admin door: BB sign in with role th or sh gives an admin token; the pasted secret stays for scripts</td><td><code>lib/staff.js</code>, <code>lib/auth.js</code></td><td><span class="tag new">new</span></td></tr>
+    <tr><td>Admin overview: counts per client (visits, messages, waiting, late For us, locks, media bytes, people)</td><td><code>/api/bb/admin/overview</code></td><td><span class="tag new">new</span></td></tr>
+    <tr><td>Admin health: database round trip, volume use, open streams, last backup, build stamp</td><td><code>/api/bb/admin/health</code></td><td><span class="tag new">new</span></td></tr>
+    <tr><td>Admin face: the board, per client rows, people and codes, onboarding from a cast</td><td><code>apps/web</code> new pages</td><td><span class="tag new">new</span></td></tr>
+  </tbody>
+</table>
+
+<div class="grid2">
+  <div>
+    <h3>Why the staff face is cheap</h3>
+    <p>A staff member already gets a token per client from the team's door. The list screen needs one new read that joins the newest message and the open counts per Hub. Everything after the tap is the client's own screens with side set to bb, which the chat, tasks and posts already handle.</p>
+    <h3>Why the admin face is a reader</h3>
+    <p>Monitoring is counts over tables that exist: visits in os_audit, locks in os_door_tries, media bytes in os_files, waiting and late in os_posts and os_work_tasks. The admin writes only through the two routes that exist today, people and clients. It never posts in a chat.</p>
+  </div>
+  <div>
+    <h3>What multi-tenancy costs per client</h3>
+    <p>One row in os_clients, one row per person in os_people, one folder on the volume. No deploy, no schema change, no config file on the server. Adding the twentieth client is the same call as adding the first.</p>
+    <h3>Where it will strain first</h3>
+    <p>Not in isolation. The admin overview is a cross-client read, so it is paged and cached a minute, never run on every tap. The one process serves everyone, so a heavy client slows all; a per-client write rate limit comes before the hundredth client.</p>
+  </div>
+</div>
+
+<footer>Drawn from the code in bb-client-os on 9 December 2026, on the plan in mould/railway/PLAN.md. Names of clients other than the demo are placeholders.</footer>
+</main>
+</body>
+</html>

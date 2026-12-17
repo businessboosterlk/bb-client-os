@@ -63,6 +63,8 @@ import { setTop, pageColour } from '../../shell/shell.component';
                 (toggle)="toggle(m)"
                 (reply)="reply($event)"
                 (task)="task($event)"
+                [waGroup]="!!cast.group()"
+                (wa)="toWhatsApp($event)"
                 (openRef)="openRef($event)"
                 (openPhoto)="openPhoto($event)"
                 (quoteTap)="quoteTap($event)"
@@ -356,6 +358,21 @@ export class ChatComponent implements OnInit, AfterViewInit, OnDestroy {
     this.openId.set(this.openId() === m.id ? null : m.id);
   }
 
+  /* SEND TO WHATSAPP (16 Dec 2026). A group invite address cannot carry words, so with the client's group set the message is
+     COPIED and the group opens: the person pastes it and sends it themselves. With no group set, WhatsApp opens with the
+     words already in the box and the person picks the chat. Nothing is ever sent on anyone's behalf. The copy is started
+     before the new tab takes the focus, and both happen inside the tap. */
+  toWhatsApp(m: Msg): void {
+    const text = forwardText(m, this.mine(m));
+    this.openId.set(null);
+    if (!text) return;
+    const group = this.cast.group();
+    if (!group) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); return; }
+    copyNow(text);
+    window.open(group, '_blank', 'noopener');
+    this.data.toast('Copied. Paste it in the WhatsApp group and send.');
+  }
+
   reply(m: Msg): void {
     this.replyTo.set(m);
     this.openId.set(null);
@@ -416,4 +433,29 @@ export class ChatComponent implements OnInit, AfterViewInit, OnDestroy {
     this.viewer.set({ ids: v.ids, index: idx });
     this.viewUrl.set(await mediaUrl(this.work.slug(), v.ids[idx]));
   }
+}
+
+/* the words a message carries into WhatsApp: its text, someone else's under their name, and a plain line for what words
+   cannot carry (a photo, a voice note, a document stays in the Hub) */
+export function forwardText(m: Msg, mine: boolean): string {
+  const extra: string[] = [];
+  const n = m.photos?.length || 0;
+  if (n) extra.push(n === 1 ? '(a photo in the Hub)' : `(${n} photos in the Hub)`);
+  if (m.voice) extra.push('(a voice note in the Hub)');
+  for (const d of m.docs || []) extra.push(`(${d.name} in the Hub)`);
+  const body = [(m.text || '').trim(), ...extra].filter(Boolean).join('\n');
+  if (!body) return '';
+  return mine ? body : `${m.by}: ${body}`;
+}
+/* copy inside the tap: the clipboard where the browser has one, else a hidden, read only box (no keyboard on a phone) */
+function copyNow(text: string): void {
+  try { if (navigator.clipboard?.writeText) { navigator.clipboard.writeText(text).catch(() => copyOld(text)); return; } } catch {}
+  copyOld(text);
+}
+function copyOld(text: string): void {
+  try {
+    const t = document.createElement('textarea'); t.value = text; t.readOnly = true;
+    t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length); document.execCommand('copy'); t.remove();
+  } catch {}
 }
